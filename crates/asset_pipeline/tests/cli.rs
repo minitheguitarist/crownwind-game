@@ -31,6 +31,20 @@ fn shipped_manifests_pass_both_entry_points() {
 }
 
 #[test]
+fn production_hero_manifests_match_shipped_atlases() {
+    for hero in ["prince_v3", "princess_v4"] {
+        let manifest = format!("content/characters/{hero}.json");
+        let atlas = format!("assets/characters/{hero}_atlas.png");
+        let result = run(&["animation", &manifest, &atlas]);
+        assert!(
+            result.status.success(),
+            "{}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+    }
+}
+
+#[test]
 fn invalid_input_reports_filename_and_issue() {
     let path = "content/levels/wind_steps.json";
     let result = run(&["animation", path]);
