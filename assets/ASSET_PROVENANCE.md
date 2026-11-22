@@ -21,3 +21,6 @@
 | characters/prince_v2_portrait.png | Original Crownwind prince portrait drawn by Codex in the same script | 2026-11-22 | MIT, Crownwind contributors (see root LICENSE) | Transparent 192×192 portrait. |
 | previews/hero_scale_comparison.png | Approved concept and new hero art arranged by the same script | 2026-11-22 | User-provided concept and Crownwind project artwork | Review sheet with both masters at 2×. |
 | previews/hero_windwood_mockup.png | Original Windwood plates and tiles with both new masters, composed by the same script | 2026-11-22 | Crownwind project artwork | Native-scale lighting and silhouette check. |
+| characters/prince_v3_master.png | Original Crownwind pixel drawing by Codex with user-supplied prince studies as art direction | 2026-11-22 | MIT, Crownwind contributors (see root LICENSE) | Transparent 64×96 static master. |
+| characters/prince_v3_portrait.png | Original three-quarter Crownwind portrait by Codex in `crates/asset_pipeline/tools/draw_prince_study.py` | 2026-11-22 | MIT, Crownwind contributors (see root LICENSE) | Transparent 192×192 portrait. |
+| previews/prince_v3_study.png | New prince artwork composed with approved princess assets and original Windwood layers | 2026-11-22 | Crownwind project artwork and approved princess concept | Character and native-scale review. |
