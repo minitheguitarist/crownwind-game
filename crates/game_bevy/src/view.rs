@@ -142,7 +142,9 @@ pub fn fit_integer_scale(
         return;
     };
     let physical = window.physical_size();
-    if physical.x == 0 || physical.y == 0 || physical == *last {
+    // A rebuilt game camera (back from the menu) always needs a fit, even
+    // when the window size did not change.
+    if physical.x == 0 || physical.y == 0 || (physical == *last && !cam.is_added()) {
         return;
     }
     *last = physical;
@@ -201,6 +203,41 @@ pub fn follow_camera(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn refits_when_the_game_camera_is_rebuilt() {
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins)
+            .init_resource::<UiScale>()
+            .add_systems(Update, fit_integer_scale);
+        let follow = || FollowCam {
+            rules: m2_camera_rules(),
+            center: gc::Vec2::ZERO,
+            seen_teleports: 0,
+            scale: 1,
+            look_offset: 0.0,
+        };
+        app.insert_resource(follow());
+        app.world_mut().spawn((
+            Window {
+                resolution: bevy::window::WindowResolution::new(1280, 720),
+                ..default()
+            },
+            PrimaryWindow,
+        ));
+        app.world_mut().spawn((Camera::default(), MainCamera));
+        app.update();
+        let fitted = app.world().resource::<UiScale>().0;
+        assert!((fitted - 720.0 / 540.0).abs() < 1e-4, "{fitted}");
+        // Back from the menu (which set its own scale) with a new camera.
+        app.world_mut().resource_mut::<UiScale>().0 = 2.0;
+        // Leaving the game removes FollowCam; entering inserts a new one.
+        app.world_mut().remove_resource::<FollowCam>();
+        app.insert_resource(follow());
+        app.update();
+        assert!((app.world().resource::<UiScale>().0 - fitted).abs() < 1e-4);
+        assert_eq!(app.world().resource::<FollowCam>().scale, 2);
+    }
 
     #[test]
     fn ui_scale_matches_menu_rule() {

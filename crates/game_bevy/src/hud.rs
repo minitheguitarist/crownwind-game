@@ -37,8 +37,6 @@ pub struct VictoryPanel;
 #[derive(Component)]
 pub struct VictoryText;
 #[derive(Component)]
-pub struct PausePanel;
-#[derive(Component)]
 pub struct LoadingPanel;
 #[derive(Component)]
 pub struct StatusBar;
@@ -133,7 +131,7 @@ const CONTROLS: [(&str, &str); 4] = [
     ("Restart / Pause", "R  /  Esc"),
 ];
 
-fn controls_table(parent: &mut ChildSpawnerCommands, guide: bool) {
+fn controls_table(parent: &mut ChildSpawnerCommands) {
     for (what, keys) in CONTROLS {
         parent
             .spawn(Node {
@@ -141,13 +139,8 @@ fn controls_table(parent: &mut ChildSpawnerCommands, guide: bool) {
                 ..default()
             })
             .with_children(|row| {
-                if guide {
-                    row.spawn((label(what, 16.0, ACCENT), GuideText(ACCENT)));
-                    row.spawn((label(keys, 16.0, TEXT), GuideText(TEXT)));
-                } else {
-                    row.spawn(label(what, 16.0, ACCENT));
-                    row.spawn(label(keys, 16.0, TEXT));
-                }
+                row.spawn((label(what, 16.0, ACCENT), GuideText(ACCENT)));
+                row.spawn((label(keys, 16.0, TEXT), GuideText(TEXT)));
             });
     }
 }
@@ -208,7 +201,7 @@ pub fn spawn_hud(mut commands: Commands) {
                 BackgroundColor(PANEL),
                 Visibility::Hidden,
             ))
-            .with_children(|b| controls_table(b, true));
+            .with_children(controls_table);
         });
 
     // Toast (upper middle).
@@ -240,24 +233,7 @@ pub fn spawn_hud(mut commands: Commands) {
                 .with_children(|b| {
                     b.spawn(label("Course complete!", 28.0, ACCENT));
                     b.spawn((VictoryText, label("", 18.0, TEXT)));
-                    b.spawn(label("Press R to play again", 15.0, DIM));
-                });
-        });
-
-    // Pause panel (also the place to re-read the controls).
-    commands
-        .spawn((
-            DespawnOnExit(crate::AppState::InGame),
-            PausePanel,
-            full_screen(AlignItems::FlexStart, UiRect::top(Val::Px(70.0))),
-            Visibility::Hidden,
-        ))
-        .with_children(|p| {
-            p.spawn((panel_box(), BackgroundColor(PANEL)))
-                .with_children(|b| {
-                    b.spawn(label("Paused", 28.0, TEXT));
-                    controls_table(b, false);
-                    b.spawn(label("Esc to resume", 15.0, DIM));
+                    b.spawn(label("R  Tekrar oyna      Esc  Menü", 15.0, DIM));
                 });
         });
 
@@ -397,16 +373,10 @@ type Panels<'w, 's> = Query<
     (
         &'static mut Visibility,
         Has<VictoryPanel>,
-        Has<PausePanel>,
         Has<LoadingPanel>,
         Has<StatusBar>,
     ),
-    Or<(
-        With<VictoryPanel>,
-        With<PausePanel>,
-        With<LoadingPanel>,
-        With<StatusBar>,
-    )>,
+    Or<(With<VictoryPanel>, With<LoadingPanel>, With<StatusBar>)>,
 >;
 
 #[allow(clippy::too_many_arguments)]
@@ -458,11 +428,9 @@ pub fn update_hud(
     }
 
     let ready = scene.is_ready();
-    for (mut vis, victory, pause, loading, bar) in &mut panels {
-        let show = (victory && s.phase == gc::Phase::Completed)
-            || (pause && s.is_paused() && ready)
-            || (loading && !ready)
-            || (bar && ready);
+    for (mut vis, victory, loading, bar) in &mut panels {
+        let show =
+            (victory && s.phase == gc::Phase::Completed) || (loading && !ready) || (bar && ready);
         set_vis(&mut vis, show);
     }
 

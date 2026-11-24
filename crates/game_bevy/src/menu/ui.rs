@@ -18,23 +18,23 @@ use super::pixel_font::{Bitmap, PixelFont};
 use super::{AppState, FadeOverlay, MenuArt, MenuCamera, MenuTransition, request_start};
 use crate::settings::{Settings, SettingsStore};
 
-const BUTTON_W: f32 = 188.0;
-const BUTTON_H: f32 = 26.0;
+pub(crate) const BUTTON_W: f32 = 188.0;
+pub(crate) const BUTTON_H: f32 = 26.0;
 
 // Night-blue glass with antique-gold trim.
-const GLASS: Color = Color::srgba(0.06, 0.09, 0.18, 0.45);
-const GLASS_ACTIVE: Color = Color::srgba(0.10, 0.14, 0.27, 0.72);
+pub(crate) const GLASS: Color = Color::srgba(0.06, 0.09, 0.18, 0.45);
+pub(crate) const GLASS_ACTIVE: Color = Color::srgba(0.10, 0.14, 0.27, 0.72);
 const GLASS_OFF: Color = Color::srgba(0.05, 0.07, 0.12, 0.30);
 const GLASS_OFF_ACTIVE: Color = Color::srgba(0.07, 0.09, 0.16, 0.48);
-const TRIM: Color = Color::srgba(0.85, 0.68, 0.40, 0.45);
-const TRIM_ACTIVE: Color = Color::srgba(0.97, 0.81, 0.48, 1.0);
+pub(crate) const TRIM: Color = Color::srgba(0.85, 0.68, 0.40, 0.45);
+pub(crate) const TRIM_ACTIVE: Color = Color::srgba(0.97, 0.81, 0.48, 1.0);
 const TRIM_OFF: Color = Color::srgba(0.55, 0.58, 0.66, 0.25);
 const TRIM_OFF_ACTIVE: Color = Color::srgba(0.64, 0.68, 0.78, 0.6);
-const INK: Color = Color::srgb(0.95, 0.91, 0.80);
-const INK_ACTIVE: Color = Color::srgb(1.0, 0.87, 0.55);
-const INK_OFF: Color = Color::srgba(0.56, 0.59, 0.67, 0.85);
+pub(crate) const INK: Color = Color::srgb(0.95, 0.91, 0.80);
+pub(crate) const INK_ACTIVE: Color = Color::srgb(1.0, 0.87, 0.55);
+pub(crate) const INK_OFF: Color = Color::srgba(0.56, 0.59, 0.67, 0.85);
 const INK_OFF_ACTIVE: Color = Color::srgb(0.68, 0.72, 0.80);
-const INK_HINT: Color = Color::srgba(0.74, 0.78, 0.86, 0.9);
+pub(crate) const INK_HINT: Color = Color::srgba(0.74, 0.78, 0.86, 0.9);
 const GOLD: [u8; 4] = [246, 206, 122, 255];
 
 #[derive(Component)]
@@ -108,7 +108,7 @@ fn text_node(
 }
 
 /// 5×5 gold diamond marking the highlighted entry.
-fn diamond() -> Bitmap {
+pub(crate) fn diamond() -> Bitmap {
     let mut rgba = vec![0u8; 5 * 5 * 4];
     for y in 0..5i32 {
         for x in 0..5i32 {

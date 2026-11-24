@@ -87,6 +87,7 @@ impl Plugin for GamePlugin {
             .add_plugins(saves::SavesPlugin)
             .add_plugins(menu::MenuPlugin)
             .add_plugins(intro::IntroPlugin)
+            .add_plugins(pause::PausePlugin)
             // The world is rebuilt on every entry and removed on exit (see
             // `lifecycle`). When the menu is skipped the initial state's
             // OnEnter runs before Startup, so debug start options apply to
@@ -98,6 +99,8 @@ impl Plugin for GamePlugin {
             Update,
             (
                 check_art_ready,
+                pause::sync_open_with_sim,
+                pause::pause_input,
                 control_keys,
                 pause_on_focus_loss,
                 simulate,
@@ -176,14 +179,11 @@ fn read_input(keys: &ButtonInput<KeyCode>) -> gc::PlayerInput {
     }
 }
 
-/// Esc toggles pause; R restarts the level (and un-pauses).
-fn control_keys(keys: Res<ButtonInput<KeyCode>>, mut sim: ResMut<GameSim>) {
-    if keys.just_pressed(KeyCode::KeyR) {
-        sim.0.set_paused(false);
+/// R restarts the level (Esc belongs to the pause menu; R is ignored while
+/// the game is paused).
+pub(crate) fn control_keys(keys: Res<ButtonInput<KeyCode>>, mut sim: ResMut<GameSim>) {
+    if keys.just_pressed(KeyCode::KeyR) && !sim.0.is_paused() {
         sim.0.restart_level();
-    } else if keys.just_pressed(KeyCode::Escape) {
-        let paused = sim.0.is_paused();
-        sim.0.set_paused(!paused);
     }
 }
 
