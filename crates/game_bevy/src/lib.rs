@@ -19,6 +19,7 @@ pub mod manifest;
 pub mod menu;
 pub mod readiness;
 pub mod review;
+mod settings;
 mod tiles;
 mod view;
 mod world;
@@ -78,6 +79,7 @@ impl Plugin for GamePlugin {
             .insert_state(menu::initial_state())
             .add_plugins(readiness::ReadinessPlugin)
             .add_plugins(debug::DebugPlugin)
+            .add_plugins(settings::SettingsPlugin)
             .add_plugins(menu::MenuPlugin)
             // The world is built exactly once, when play begins (straight
             // away when the menu is skipped: the initial state's OnEnter
