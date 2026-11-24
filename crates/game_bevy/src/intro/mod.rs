@@ -58,6 +58,7 @@ impl Plugin for IntroPlugin {
                     ui::update_subtitle,
                     ui::apply_fades,
                     intro_frames,
+                    warn_slow_frames,
                 )
                     .chain()
                     .run_if(in_state(AppState::Intro)),
@@ -372,6 +373,21 @@ fn apply_layers(
         transform.translation.x = ox;
         transform.translation.y = oy;
         visibility.set_if_neq(Visibility::Visible);
+    }
+}
+
+/// A story frame slower than this is logged (stutter reports need data).
+pub const SLOW_FRAME: f32 = 0.050;
+
+fn warn_slow_frames(time: Res<Time<Real>>, model: Res<IntroModel>, frame: Res<IntroFrame>) {
+    let dt = time.delta_secs();
+    if dt > SLOW_FRAME && model.phase == Phase::Story && model.story_t > 0.5 {
+        let shots: Vec<usize> = frame.0.layers.iter().map(|l| l.shot + 1).collect();
+        warn!(
+            "intro: slow frame {:.0} ms at story {:.1} s, shots {shots:?}",
+            dt * 1000.0,
+            model.story_t
+        );
     }
 }
 
