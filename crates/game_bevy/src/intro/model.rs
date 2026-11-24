@@ -198,10 +198,287 @@ pub fn layer_rect(view: (f32, f32), image: (f32, f32), f: Framing) -> ((f32, f32
     ((w, h), (ox, oy))
 }
 
+// --- Phases: story → (skip fade) → title card → game -----------------------
+
+/// "Skip story" hint: visible this long after the first Space press.
+pub const HINT_SECS: f32 = 4.0;
+pub const HINT_FADE: f32 = 0.2;
+/// Second Space: fade the story to black over this.
+pub const SKIP_FADE: f32 = 0.5;
+/// Title card: fade in, hold, fade out; can be shortened after `TITLE_MIN`.
+pub const TITLE_IN: f32 = 0.6;
+pub const TITLE_HOLD: f32 = 3.0;
+pub const TITLE_OUT: f32 = 0.6;
+pub const TITLE_MIN: f32 = 1.0;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Phase {
+    Story,
+    SkipFade,
+    TitleCard,
+    Done,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum IntroEvent {
+    /// The story finished or was skipped: remember it as seen.
+    StoryEnded,
+    /// Title card done: start playing.
+    EnterGame,
+}
+
+/// Whether the story cinematic plays this time.
+pub fn story_should_play(seen: bool, force: bool, skip: bool) -> bool {
+    !skip && (force || !seen)
+}
+
+/// Intro progress (a Bevy resource; the rules stay engine-free).
+#[derive(bevy::prelude::Resource, Debug, Clone)]
+pub struct IntroModel {
+    pub phase: Phase,
+    /// Seconds into the story timeline.
+    pub story_t: f32,
+    /// Seconds into the current phase.
+    pub phase_t: f32,
+    /// `story_t` when the skip hint was last shown.
+    pub hint_shown_at: Option<f32>,
+    /// Story black level when the skip began (the skip fade starts there).
+    pub skip_from_black: f32,
+}
+
+impl IntroModel {
+    pub fn new(play_story: bool) -> Self {
+        Self {
+            phase: if play_story {
+                Phase::Story
+            } else {
+                Phase::TitleCard
+            },
+            story_t: 0.0,
+            phase_t: 0.0,
+            hint_shown_at: None,
+            skip_from_black: 0.0,
+        }
+    }
+
+    fn enter(&mut self, phase: Phase) {
+        self.phase = phase;
+        self.phase_t = 0.0;
+    }
+
+    fn hint_visible(&self) -> bool {
+        self.hint_shown_at
+            .is_some_and(|at| self.story_t - at <= HINT_SECS)
+    }
+
+    /// Advance by `dt` real seconds; returns what happened.
+    pub fn tick(&mut self, dt: f32, story_total: f32) -> Vec<IntroEvent> {
+        let mut events = Vec::new();
+        self.phase_t += dt;
+        match self.phase {
+            Phase::Story => {
+                self.story_t += dt;
+                if self.story_t >= story_total {
+                    events.push(IntroEvent::StoryEnded);
+                    self.enter(Phase::TitleCard);
+                }
+            }
+            Phase::SkipFade => {
+                if self.phase_t >= SKIP_FADE {
+                    events.push(IntroEvent::StoryEnded);
+                    self.enter(Phase::TitleCard);
+                }
+            }
+            Phase::TitleCard => {
+                if self.phase_t >= TITLE_IN + TITLE_HOLD + TITLE_OUT {
+                    events.push(IntroEvent::EnterGame);
+                    self.enter(Phase::Done);
+                }
+            }
+            Phase::Done => {}
+        }
+        events
+    }
+
+    /// Space was newly pressed.
+    pub fn press_space(&mut self) {
+        match self.phase {
+            Phase::Story if self.hint_visible() => self.enter(Phase::SkipFade),
+            Phase::Story => self.hint_shown_at = Some(self.story_t),
+            Phase::TitleCard => self.shorten_title(),
+            Phase::SkipFade | Phase::Done => {}
+        }
+    }
+
+    fn shorten_title(&mut self) {
+        if self.phase_t >= TITLE_MIN {
+            self.phase_t = self.phase_t.max(TITLE_IN + TITLE_HOLD);
+        }
+    }
+
+    /// Enter was newly pressed.
+    pub fn press_enter(&mut self) {
+        if self.phase == Phase::TitleCard {
+            self.shorten_title();
+        }
+    }
+
+    pub fn hint_alpha(&self) -> f32 {
+        match (self.phase, self.hint_shown_at) {
+            (Phase::Story, Some(at)) if self.hint_visible() => {
+                let age = self.story_t - at;
+                (age / HINT_FADE)
+                    .min((HINT_SECS - age) / HINT_FADE)
+                    .clamp(0.0, 1.0)
+            }
+            _ => 0.0,
+        }
+    }
+
+    /// Black overlay during `SkipFade`, rising from the story's black level.
+    pub fn skip_black(&self) -> f32 {
+        match self.phase {
+            Phase::Story => self.skip_from_black,
+            Phase::SkipFade => {
+                let k = (self.phase_t / SKIP_FADE).min(1.0);
+                self.skip_from_black + (1.0 - self.skip_from_black) * k
+            }
+            Phase::TitleCard | Phase::Done => 1.0,
+        }
+    }
+
+    pub fn title_alpha(&self) -> f32 {
+        if self.phase != Phase::TitleCard {
+            return 0.0;
+        }
+        let end = TITLE_IN + TITLE_HOLD + TITLE_OUT;
+        (self.phase_t / TITLE_IN)
+            .min((end - self.phase_t) / TITLE_OUT)
+            .clamp(0.0, 1.0)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::intro::script::CHAPTER1;
+
+    fn run(m: &mut IntroModel, secs: f32, total: f32) -> Vec<IntroEvent> {
+        let dt = 1.0 / 60.0;
+        let mut events = Vec::new();
+        let mut t = 0.0;
+        while t < secs - 1e-6 {
+            events.extend(m.tick(dt, total));
+            t += dt;
+        }
+        events
+    }
+
+    #[test]
+    fn decide_story() {
+        assert!(story_should_play(false, false, false));
+        assert!(!story_should_play(true, false, false));
+        assert!(story_should_play(true, true, false));
+        assert!(!story_should_play(false, true, true));
+    }
+
+    #[test]
+    fn first_space_shows_hint_second_skips() {
+        let mut m = IntroModel::new(true);
+        run(&mut m, 5.0, 80.0);
+        m.press_space();
+        assert_eq!(m.phase, Phase::Story);
+        run(&mut m, 0.3, 80.0);
+        assert_eq!(m.hint_alpha(), 1.0);
+        m.press_space();
+        assert_eq!(m.phase, Phase::SkipFade);
+        let ev = run(&mut m, SKIP_FADE + 0.05, 80.0);
+        assert_eq!(ev, vec![IntroEvent::StoryEnded]);
+        assert_eq!(m.phase, Phase::TitleCard);
+    }
+
+    #[test]
+    fn hint_expires() {
+        let mut m = IntroModel::new(true);
+        m.press_space();
+        run(&mut m, HINT_SECS + 0.1, 80.0);
+        assert_eq!(m.hint_alpha(), 0.0);
+        m.press_space();
+        assert_eq!(m.phase, Phase::Story);
+        assert!(m.hint_alpha() < 1.0);
+    }
+
+    #[test]
+    fn skip_on_hint_boundary() {
+        let mut m = IntroModel::new(true);
+        m.press_space();
+        run(&mut m, HINT_SECS - 1.0 / 30.0, 80.0);
+        m.press_space();
+        assert_eq!(m.phase, Phase::SkipFade);
+    }
+
+    #[test]
+    fn skip_fade_rises_from_story_black() {
+        let mut m = IntroModel::new(true);
+        m.press_space();
+        m.skip_from_black = 0.4;
+        m.press_space();
+        assert!((m.skip_black() - 0.4).abs() < 1e-4);
+        run(&mut m, SKIP_FADE / 2.0, 80.0);
+        assert!(m.skip_black() > 0.6 && m.skip_black() < 0.8);
+    }
+
+    #[test]
+    fn natural_end_then_title_then_game() {
+        let mut m = IntroModel::new(true);
+        let ev = run(&mut m, 10.1, 10.0);
+        assert_eq!(ev, vec![IntroEvent::StoryEnded]);
+        assert_eq!(m.phase, Phase::TitleCard);
+        let ev = run(&mut m, TITLE_IN + TITLE_HOLD + TITLE_OUT + 0.1, 10.0);
+        assert_eq!(ev, vec![IntroEvent::EnterGame]);
+        assert_eq!(m.phase, Phase::Done);
+        assert!(run(&mut m, 5.0, 10.0).is_empty());
+    }
+
+    #[test]
+    fn no_story_goes_straight_to_title_without_story_event() {
+        let mut m = IntroModel::new(false);
+        assert_eq!(m.phase, Phase::TitleCard);
+        assert_eq!(run(&mut m, 5.0, 80.0), vec![IntroEvent::EnterGame]);
+    }
+
+    #[test]
+    fn title_alpha_fades_in_holds_and_out() {
+        let mut m = IntroModel::new(false);
+        assert_eq!(m.title_alpha(), 0.0);
+        run(&mut m, TITLE_IN + 1.0, 0.0);
+        assert_eq!(m.title_alpha(), 1.0);
+        run(&mut m, TITLE_HOLD - 1.0 + TITLE_OUT / 2.0, 0.0);
+        assert!(m.title_alpha() > 0.3 && m.title_alpha() < 0.7);
+    }
+
+    #[test]
+    fn title_can_be_shortened_after_min() {
+        let mut m = IntroModel::new(false);
+        run(&mut m, 0.5, 0.0);
+        m.press_enter();
+        assert!(m.phase_t < 0.6);
+        run(&mut m, 0.6, 0.0);
+        m.press_space();
+        assert!((m.phase_t - (TITLE_IN + TITLE_HOLD)).abs() < 1e-4);
+        assert_eq!(
+            run(&mut m, TITLE_OUT + 0.05, 0.0),
+            vec![IntroEvent::EnterGame]
+        );
+    }
+
+    #[test]
+    fn enter_does_nothing_in_story() {
+        let mut m = IntroModel::new(true);
+        m.press_enter();
+        assert_eq!(m.phase, Phase::Story);
+        assert_eq!(m.hint_shown_at, None);
+    }
 
     #[test]
     fn reading_time_rule() {
