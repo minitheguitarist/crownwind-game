@@ -2,6 +2,8 @@
 //! keyboard navigation, activation, animation frame timing and the blink
 //! schedule.
 
+use crate::settings::Settings;
+
 /// Main-menu entries, top to bottom.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MenuItem {
@@ -28,7 +30,7 @@ impl MenuItem {
     /// Only single player is wired up for now. Enabling another entry later
     /// means flipping it here and handling its [`MenuAction`].
     pub fn enabled(self) -> bool {
-        matches!(self, MenuItem::SinglePlayer)
+        matches!(self, MenuItem::SinglePlayer | MenuItem::Settings)
     }
 
     /// Why a disabled entry cannot be used (shown under the buttons).
@@ -36,7 +38,7 @@ impl MenuItem {
         match self {
             MenuItem::SinglePlayer => None,
             MenuItem::Multiplayer => Some("Çok oyunculu mod yakında geliyor"),
-            MenuItem::Settings => Some("Ayarlar henüz hazır değil"),
+            MenuItem::Settings => None,
         }
     }
 }
@@ -45,12 +47,49 @@ impl MenuItem {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MenuAction {
     StartSinglePlayer,
+    OpenSettings,
+}
+
+/// Which panel the menu shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum MenuScreen {
+    #[default]
+    Main,
+    Settings,
+}
+
+/// Settings panel entries, top to bottom.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SettingsItem {
+    Subtitles,
+    Back,
+}
+
+impl SettingsItem {
+    pub const ALL: [SettingsItem; 2] = [SettingsItem::Subtitles, SettingsItem::Back];
+
+    pub fn label(self, s: &Settings) -> &'static str {
+        match (self, s.subtitles) {
+            (SettingsItem::Subtitles, true) => "Altyazılar: Açık",
+            (SettingsItem::Subtitles, false) => "Altyazılar: Kapalı",
+            (SettingsItem::Back, _) => "Geri",
+        }
+    }
+}
+
+/// What activating a settings entry does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SettingsAction {
+    ToggleSubtitles,
+    Back,
 }
 
 /// Menu selection state (a Bevy resource; the rules stay engine-free).
 #[derive(bevy::prelude::Resource, Debug, Clone, PartialEq, Eq, Default)]
 pub struct MenuModel {
     pub selected: usize,
+    pub screen: MenuScreen,
+    pub settings_selected: usize,
 }
 
 impl MenuModel {
@@ -75,12 +114,36 @@ impl MenuModel {
     pub fn activate(&self, index: usize) -> Option<MenuAction> {
         match MenuItem::ALL.get(index)? {
             MenuItem::SinglePlayer => Some(MenuAction::StartSinglePlayer),
-            MenuItem::Multiplayer | MenuItem::Settings => None,
+            MenuItem::Settings => Some(MenuAction::OpenSettings),
+            MenuItem::Multiplayer => None,
         }
     }
 
     pub fn activate_selected(&self) -> Option<MenuAction> {
         self.activate(self.selected)
+    }
+
+    pub fn open_settings(&mut self) {
+        self.screen = MenuScreen::Settings;
+        self.settings_selected = 0;
+    }
+
+    /// Back to the main buttons, with "Ayarlar" highlighted.
+    pub fn close_settings(&mut self) {
+        self.screen = MenuScreen::Main;
+        self.selected = 2;
+    }
+
+    pub fn settings_navigate(&mut self, delta: i32) {
+        let n = SettingsItem::ALL.len() as i32;
+        self.settings_selected = (self.settings_selected as i32 + delta).rem_euclid(n) as usize;
+    }
+
+    pub fn settings_activate(&self, index: usize) -> Option<SettingsAction> {
+        Some(match SettingsItem::ALL.get(index)? {
+            SettingsItem::Subtitles => SettingsAction::ToggleSubtitles,
+            SettingsItem::Back => SettingsAction::Back,
+        })
     }
 }
 
@@ -169,11 +232,16 @@ mod tests {
     use super::*;
 
     #[test]
-    fn three_entries_in_order_only_single_player_enabled() {
+    fn three_entries_settings_enabled() {
         let labels: Vec<_> = MenuItem::ALL.iter().map(|i| i.label()).collect();
         assert_eq!(labels, ["Tek Oyunculu", "Çok Oyunculu", "Ayarlar"]);
         let enabled: Vec<_> = MenuItem::ALL.iter().map(|i| i.enabled()).collect();
-        assert_eq!(enabled, [true, false, false]);
+        assert_eq!(enabled, [true, false, true]);
+        assert_eq!(
+            MenuModel::default().activate(2),
+            Some(MenuAction::OpenSettings)
+        );
+        assert_eq!(MenuModel::default().activate(1), None);
         for item in MenuItem::ALL {
             assert_eq!(item.enabled(), item.disabled_hint().is_none());
         }
@@ -202,10 +270,47 @@ mod tests {
         m.navigate(1);
         assert_eq!(m.activate_selected(), None);
         m.navigate(1);
-        assert_eq!(m.activate_selected(), None);
+        assert_eq!(m.activate_selected(), Some(MenuAction::OpenSettings));
         assert_eq!(m.activate(1), None);
-        assert_eq!(m.activate(2), None);
         assert_eq!(m.activate(99), None);
+    }
+
+    #[test]
+    fn settings_screen_navigation() {
+        let mut m = MenuModel::default();
+        m.open_settings();
+        assert_eq!((m.screen, m.settings_selected), (MenuScreen::Settings, 0));
+        assert_eq!(
+            m.settings_activate(0),
+            Some(SettingsAction::ToggleSubtitles)
+        );
+        m.settings_navigate(1);
+        assert_eq!(
+            m.settings_activate(m.settings_selected),
+            Some(SettingsAction::Back)
+        );
+        m.settings_navigate(1);
+        assert_eq!(m.settings_selected, 0);
+        m.settings_navigate(-1);
+        assert_eq!(m.settings_selected, 1);
+        assert_eq!(m.settings_activate(9), None);
+        m.close_settings();
+        assert_eq!((m.screen, m.selected), (MenuScreen::Main, 2));
+    }
+
+    #[test]
+    fn subtitle_labels() {
+        let on = Settings {
+            subtitles: true,
+            chapter1_seen: false,
+        };
+        let off = Settings {
+            subtitles: false,
+            ..on.clone()
+        };
+        assert_eq!(SettingsItem::Subtitles.label(&on), "Altyazılar: Açık");
+        assert_eq!(SettingsItem::Subtitles.label(&off), "Altyazılar: Kapalı");
+        assert_eq!(SettingsItem::Back.label(&on), "Geri");
     }
 
     #[test]

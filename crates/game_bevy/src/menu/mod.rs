@@ -129,6 +129,7 @@ impl Plugin for MenuPlugin {
                     check_menu_ready,
                     ui::menu_keyboard,
                     ui::refresh_buttons,
+                    ui::refresh_settings_panel,
                     run_transition,
                     scene::animate_patches,
                     scene::animate_eyes,

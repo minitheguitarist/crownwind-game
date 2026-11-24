@@ -13,9 +13,10 @@ use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 
 use super::camp_layout::LOGO_SIZE;
 use super::font_data::{SANS_SMALL, SERIF};
-use super::model::{MenuAction, MenuItem, MenuModel};
+use super::model::{MenuAction, MenuItem, MenuModel, MenuScreen, SettingsAction, SettingsItem};
 use super::pixel_font::{Bitmap, PixelFont};
 use super::{AppState, FadeOverlay, MenuArt, MenuCamera, MenuTransition, request_start};
+use crate::settings::{Settings, SettingsStore};
 
 const BUTTON_W: f32 = 188.0;
 const BUTTON_H: f32 = 26.0;
@@ -44,6 +45,27 @@ pub struct ButtonLabel(pub usize);
 pub struct ButtonMarker(pub usize);
 #[derive(Component)]
 pub struct DisabledHint;
+/// The three main buttons (hidden while the settings panel is open).
+#[derive(Component)]
+pub struct MainButtons;
+#[derive(Component)]
+pub struct SettingsPanel;
+#[derive(Component)]
+pub struct SettingsButton(pub usize);
+#[derive(Component)]
+pub struct SettingsLabel(pub usize);
+#[derive(Component)]
+pub struct SettingsMarker(pub usize);
+/// Bottom-left controls line.
+#[derive(Component)]
+pub struct ControlsHint;
+
+/// Controls lines for the main buttons and the settings panel.
+#[derive(Resource)]
+pub struct ControlsImages {
+    pub main: (Handle<Image>, Vec2),
+    pub settings: (Handle<Image>, Vec2),
+}
 
 /// Pre-rendered "why disabled" captions, one per menu entry.
 #[derive(Resource)]
@@ -109,6 +131,7 @@ pub fn spawn_menu_ui(
     mut images: ResMut<Assets<Image>>,
     mut art: ResMut<MenuArt>,
     camera: Query<Entity, With<MenuCamera>>,
+    settings: Res<Settings>,
 ) {
     let Ok(cam) = camera.single() else {
         error!("menu camera missing");
@@ -175,6 +198,7 @@ pub fn spawn_menu_ui(
 
     let buttons = commands
         .spawn((
+            MainButtons,
             Node {
                 flex_direction: FlexDirection::Column,
                 row_gap: Val::Px(8.0),
@@ -185,6 +209,7 @@ pub fn spawn_menu_ui(
             ChildOf(column),
         ))
         .id();
+    spawn_settings_panel(&mut commands, &mut images, &marker, &settings, column);
 
     for (index, item) in MenuItem::ALL.into_iter().enumerate() {
         let button = commands
@@ -212,14 +237,19 @@ pub fn spawn_menu_ui(
             )
             .observe(
                 move |click: On<PointerClick>,
-                      model: Res<MenuModel>,
+                      mut model: ResMut<MenuModel>,
                       mut transition: ResMut<MenuTransition>| {
-                    if click.button != PointerButton::Primary {
+                    if click.button != PointerButton::Primary
+                        || model.screen != MenuScreen::Main
+                        || transition.started
+                    {
                         return;
                     }
                     // Disabled entries return `None`: the click does nothing.
-                    if let Some(MenuAction::StartSinglePlayer) = model.activate(index) {
-                        request_start(&mut transition);
+                    match model.activate(index) {
+                        Some(MenuAction::StartSinglePlayer) => request_start(&mut transition),
+                        Some(MenuAction::OpenSettings) => model.open_settings(),
+                        None => {}
                     }
                 },
             )
@@ -303,6 +333,15 @@ pub fn spawn_menu_ui(
     ));
 
     // Controls hint, bottom-left.
+    let controls = |images: &mut Assets<Image>, text: &str| {
+        let bmp = SANS_SMALL.render(text);
+        let size = Vec2::new(bmp.width as f32, bmp.height as f32);
+        (images.add(bitmap_image(&bmp)), size)
+    };
+    commands.insert_resource(ControlsImages {
+        main: controls(&mut images, "↑↓  Seç      Enter  Onayla"),
+        settings: controls(&mut images, "↑↓  Seç      Enter  Değiştir      Esc  Geri"),
+    });
     let (img, node) = text_node(
         &mut images,
         &SANS_SMALL,
@@ -310,6 +349,7 @@ pub fn spawn_menu_ui(
         INK_HINT,
     );
     commands.spawn((
+        ControlsHint,
         img,
         Node {
             position_type: PositionType::Absolute,
@@ -338,25 +378,272 @@ pub fn spawn_menu_ui(
     ));
 }
 
+/// The settings panel under the logo, in the same place and style as the
+/// main buttons (hidden until "Ayarlar" is chosen).
+fn spawn_settings_panel(
+    commands: &mut Commands,
+    images: &mut Assets<Image>,
+    marker: &Handle<Image>,
+    settings: &Settings,
+    column: Entity,
+) {
+    let panel = commands
+        .spawn((
+            SettingsPanel,
+            Node {
+                flex_direction: FlexDirection::Column,
+                row_gap: Val::Px(8.0),
+                margin: UiRect::left(Val::Px(14.0)),
+                display: Display::None,
+                ..default()
+            },
+            Pickable::IGNORE,
+            ChildOf(column),
+        ))
+        .id();
+    let (img, mut node) = text_node(images, &SERIF, "Ayarlar", INK_ACTIVE);
+    node.margin = UiRect::new(Val::Px(2.0), Val::Px(0.0), Val::Px(0.0), Val::Px(2.0));
+    commands.spawn((img, node, Pickable::IGNORE, ChildOf(panel)));
+    for (index, item) in SettingsItem::ALL.into_iter().enumerate() {
+        let button = commands
+            .spawn((
+                SettingsButton(index),
+                Node {
+                    width: Val::Px(BUTTON_W),
+                    height: Val::Px(BUTTON_H),
+                    padding: UiRect::axes(Val::Px(10.0), Val::Px(0.0)),
+                    border: UiRect::all(Val::Px(1.0)),
+                    align_items: AlignItems::Center,
+                    ..default()
+                },
+                BackgroundColor(GLASS),
+                BorderColor::all(TRIM),
+                ChildOf(panel),
+            ))
+            .observe(
+                move |_over: On<PointerOver>, mut model: ResMut<MenuModel>| {
+                    if model.settings_selected != index {
+                        model.settings_selected = index;
+                    }
+                },
+            )
+            .observe(
+                move |click: On<PointerClick>,
+                      mut model: ResMut<MenuModel>,
+                      mut settings: ResMut<Settings>,
+                      store: Res<SettingsStore>| {
+                    if click.button == PointerButton::Primary
+                        && model.screen == MenuScreen::Settings
+                    {
+                        run_settings_action(index, &mut model, &mut settings, &store);
+                    }
+                },
+            )
+            .id();
+        commands.spawn((
+            SettingsMarker(index),
+            ImageNode::new(marker.clone()),
+            Node {
+                position_type: PositionType::Absolute,
+                left: Val::Px(-11.0),
+                top: Val::Px(((BUTTON_H - 2.0 - 5.0) / 2.0).floor()),
+                width: Val::Px(5.0),
+                height: Val::Px(5.0),
+                ..default()
+            },
+            Visibility::Hidden,
+            Pickable::IGNORE,
+            ChildOf(button),
+        ));
+        let (img, node) = text_node(images, &SERIF, item.label(settings), INK);
+        commands.spawn((
+            SettingsLabel(index),
+            img,
+            node,
+            Pickable::IGNORE,
+            ChildOf(button),
+        ));
+    }
+}
+
+fn run_settings_action(
+    index: usize,
+    model: &mut MenuModel,
+    settings: &mut Settings,
+    store: &SettingsStore,
+) {
+    match model.settings_activate(index) {
+        Some(SettingsAction::ToggleSubtitles) => {
+            settings.subtitles = !settings.subtitles;
+            store.save(settings);
+        }
+        Some(SettingsAction::Back) => model.close_settings(),
+        None => {}
+    }
+}
+
 /// Arrow keys / W-S move the highlight; Enter or Space runs it if enabled.
+/// In the settings panel ←/→ also toggle subtitles and Esc goes back.
 pub fn menu_keyboard(
     keys: Res<ButtonInput<KeyCode>>,
     mut model: ResMut<MenuModel>,
     mut transition: ResMut<MenuTransition>,
+    mut settings: ResMut<Settings>,
+    store: Res<SettingsStore>,
 ) {
     if transition.started {
         return;
     }
-    if keys.any_just_pressed([KeyCode::ArrowUp, KeyCode::KeyW]) {
-        model.navigate(-1);
+    let up = keys.any_just_pressed([KeyCode::ArrowUp, KeyCode::KeyW]);
+    let down = keys.any_just_pressed([KeyCode::ArrowDown, KeyCode::KeyS]);
+    let confirm = keys.any_just_pressed([KeyCode::Enter, KeyCode::NumpadEnter, KeyCode::Space]);
+    match model.screen {
+        MenuScreen::Main => {
+            if up {
+                model.navigate(-1);
+            }
+            if down {
+                model.navigate(1);
+            }
+            if confirm {
+                match model.activate_selected() {
+                    Some(MenuAction::StartSinglePlayer) => request_start(&mut transition),
+                    Some(MenuAction::OpenSettings) => model.open_settings(),
+                    None => {}
+                }
+            }
+        }
+        MenuScreen::Settings => {
+            if up {
+                model.settings_navigate(-1);
+            }
+            if down {
+                model.settings_navigate(1);
+            }
+            let side = keys.any_just_pressed([
+                KeyCode::ArrowLeft,
+                KeyCode::ArrowRight,
+                KeyCode::KeyA,
+                KeyCode::KeyD,
+            ]);
+            let selected = model.settings_selected;
+            if keys.just_pressed(KeyCode::Escape) {
+                model.close_settings();
+            } else if confirm || (side && SettingsItem::ALL[selected] == SettingsItem::Subtitles) {
+                run_settings_action(selected, &mut model, &mut settings, &store);
+            }
+        }
     }
-    if keys.any_just_pressed([KeyCode::ArrowDown, KeyCode::KeyS]) {
-        model.navigate(1);
+}
+
+// Panels are switched with `Display` (hidden nodes must not keep their
+// layout space, or the settings panel would sit below the main buttons).
+type PanelVis<'w, 's> = (
+    Query<
+        'w,
+        's,
+        &'static mut Node,
+        (
+            With<MainButtons>,
+            Without<SettingsPanel>,
+            Without<SettingsLabel>,
+            Without<ControlsHint>,
+        ),
+    >,
+    Query<
+        'w,
+        's,
+        &'static mut Node,
+        (
+            With<SettingsPanel>,
+            Without<MainButtons>,
+            Without<SettingsLabel>,
+            Without<ControlsHint>,
+        ),
+    >,
+);
+
+type SettingsButtonQ<'w, 's> = Query<
+    'w,
+    's,
+    (
+        &'static SettingsButton,
+        &'static mut BackgroundColor,
+        &'static mut BorderColor,
+    ),
+>;
+
+/// Show the right panel, highlight the settings entry, refresh its labels.
+#[allow(clippy::too_many_arguments)]
+pub fn refresh_settings_panel(
+    model: Res<MenuModel>,
+    settings: Res<Settings>,
+    controls: Option<Res<ControlsImages>>,
+    mut images: ResMut<Assets<Image>>,
+    (mut main, mut panel): PanelVis,
+    mut buttons: SettingsButtonQ,
+    mut labels: Query<(&SettingsLabel, &mut ImageNode, &mut Node), Without<ControlsHint>>,
+    mut markers: Query<
+        (&SettingsMarker, &mut Visibility),
+        (Without<MainButtons>, Without<SettingsPanel>),
+    >,
+    mut hint: Query<(&mut ImageNode, &mut Node), (With<ControlsHint>, Without<SettingsLabel>)>,
+) {
+    if !model.is_changed() && !settings.is_changed() {
+        return;
     }
-    if keys.any_just_pressed([KeyCode::Enter, KeyCode::NumpadEnter, KeyCode::Space])
-        && let Some(MenuAction::StartSinglePlayer) = model.activate_selected()
-    {
-        request_start(&mut transition);
+    let open = model.screen == MenuScreen::Settings;
+    let (main_display, panel_display) = if open {
+        (Display::None, Display::Flex)
+    } else {
+        (Display::Flex, Display::None)
+    };
+    for mut node in &mut main {
+        if node.display != main_display {
+            node.display = main_display;
+        }
+    }
+    for mut node in &mut panel {
+        if node.display != panel_display {
+            node.display = panel_display;
+        }
+    }
+    for (b, mut bg, mut border) in &mut buttons {
+        let sel = model.settings_selected == b.0;
+        bg.0 = if sel { GLASS_ACTIVE } else { GLASS };
+        *border = BorderColor::all(if sel { TRIM_ACTIVE } else { TRIM });
+    }
+    for (m, mut vis) in &mut markers {
+        vis.set_if_neq(if model.settings_selected == m.0 {
+            Visibility::Inherited
+        } else {
+            Visibility::Hidden
+        });
+    }
+    for (l, mut img, mut node) in &mut labels {
+        if settings.is_changed() {
+            let bmp = SERIF.render(SettingsItem::ALL[l.0].label(&settings));
+            node.width = Val::Px(bmp.width as f32);
+            node.height = Val::Px(bmp.height as f32);
+            img.image = images.add(bitmap_image(&bmp));
+        }
+        img.color = if model.settings_selected == l.0 {
+            INK_ACTIVE
+        } else {
+            INK
+        };
+    }
+    if let (Some(controls), Ok((mut img, mut node))) = (controls, hint.single_mut()) {
+        let (handle, size) = if open {
+            &controls.settings
+        } else {
+            &controls.main
+        };
+        if img.image != *handle {
+            img.image = handle.clone();
+            node.width = Val::Px(size.x);
+            node.height = Val::Px(size.y);
+        }
     }
 }
 
@@ -434,6 +721,11 @@ mod tests {
             .init_resource::<ButtonInput<KeyCode>>()
             .init_resource::<MenuModel>()
             .init_resource::<MenuTransition>()
+            .insert_resource(crate::settings::Settings::default())
+            .insert_resource(crate::settings::SettingsStore {
+                path: None,
+                persist: false,
+            })
             .add_systems(Update, menu_keyboard);
         app
     }
@@ -458,8 +750,52 @@ mod tests {
         assert!(!app.world().resource::<MenuTransition>().started);
         press(&mut app, KeyCode::ArrowDown); // Ayarlar
         assert_eq!(app.world().resource::<MenuModel>().selected, 2);
+        press(&mut app, KeyCode::Enter); // opens settings, never starts
+        assert!(!app.world().resource::<MenuTransition>().started);
+    }
+
+    fn subtitles(app: &App) -> bool {
+        app.world()
+            .resource::<crate::settings::Settings>()
+            .subtitles
+    }
+
+    #[test]
+    fn keyboard_toggles_subtitles_and_returns() {
+        let mut app = menu_app();
+        press(&mut app, KeyCode::ArrowUp); // Ayarlar
         press(&mut app, KeyCode::Enter);
-        press(&mut app, KeyCode::Space);
+        assert_eq!(
+            app.world().resource::<MenuModel>().screen,
+            super::super::model::MenuScreen::Settings
+        );
+        press(&mut app, KeyCode::Enter);
+        assert!(!subtitles(&app));
+        press(&mut app, KeyCode::ArrowRight);
+        assert!(subtitles(&app));
+        press(&mut app, KeyCode::ArrowDown); // Geri
+        press(&mut app, KeyCode::ArrowLeft); // no effect on Geri
+        assert!(subtitles(&app));
+        press(&mut app, KeyCode::Escape);
+        let m = app.world().resource::<MenuModel>();
+        assert_eq!(m.screen, super::super::model::MenuScreen::Main);
+        assert_eq!(m.selected, 2);
+        assert!(!app.world().resource::<MenuTransition>().started);
+    }
+
+    #[test]
+    fn space_in_settings_does_not_start_game() {
+        let mut app = menu_app();
+        press(&mut app, KeyCode::ArrowUp);
+        press(&mut app, KeyCode::Space); // opens settings
+        press(&mut app, KeyCode::Space); // toggles
+        assert!(!subtitles(&app));
+        press(&mut app, KeyCode::ArrowDown);
+        press(&mut app, KeyCode::Space); // Geri
+        assert_eq!(
+            app.world().resource::<MenuModel>().screen,
+            super::super::model::MenuScreen::Main
+        );
         assert!(!app.world().resource::<MenuTransition>().started);
     }
 
