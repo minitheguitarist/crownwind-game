@@ -20,6 +20,7 @@ pub mod lifecycle;
 pub mod manifest;
 pub mod menu;
 pub mod pause;
+pub mod progress;
 pub mod readiness;
 pub mod review;
 pub mod saves;
@@ -104,6 +105,7 @@ impl Plugin for GamePlugin {
                 control_keys,
                 pause_on_focus_loss,
                 simulate,
+                progress::save_on_chapter_end,
                 effects::process_events,
                 view::fit_integer_scale,
                 view::follow_camera,
