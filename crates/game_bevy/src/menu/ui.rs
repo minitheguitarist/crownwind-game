@@ -573,6 +573,13 @@ type SettingsButtonQ<'w, 's> = Query<
     ),
 >;
 
+type ControlsHintQ<'w, 's> = Query<
+    'w,
+    's,
+    (&'static mut ImageNode, &'static mut Node),
+    (With<ControlsHint>, Without<SettingsLabel>),
+>;
+
 /// Show the right panel, highlight the settings entry, refresh its labels.
 #[allow(clippy::too_many_arguments)]
 pub fn refresh_settings_panel(
@@ -583,11 +590,8 @@ pub fn refresh_settings_panel(
     (mut main, mut panel): PanelVis,
     mut buttons: SettingsButtonQ,
     mut labels: Query<(&SettingsLabel, &mut ImageNode, &mut Node), Without<ControlsHint>>,
-    mut markers: Query<
-        (&SettingsMarker, &mut Visibility),
-        (Without<MainButtons>, Without<SettingsPanel>),
-    >,
-    mut hint: Query<(&mut ImageNode, &mut Node), (With<ControlsHint>, Without<SettingsLabel>)>,
+    mut markers: Query<(&SettingsMarker, &mut Visibility)>,
+    mut hint: ControlsHintQ,
 ) {
     if !model.is_changed() && !settings.is_changed() {
         return;
