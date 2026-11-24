@@ -10,7 +10,8 @@
 //!   review mode, autoplay, and screenshot runs unless `CROWNWIND_MENU=1`).
 //! - `CROWNWIND_MENU=1`: force the menu even in screenshot runs.
 //! - `CROWNWIND_MENU_AUTOSTART=<secs>`: press "Tek Oyunculu" automatically
-//!   (same path as a click) after the menu has been visible that long.
+//!   (same path as a click) after the menu has been visible that long, once
+//!   per run. With `CROWNWIND_SLOT=<1..3>` it then plays that save slot.
 //! - `CROWNWIND_MENU_FRAMES=<dir>`: save a menu screenshot every
 //!   `CROWNWIND_MENU_FRAMES_STEP` s (default 0.1) for
 //!   `CROWNWIND_MENU_FRAMES_SECS` s (default 6), then exit (GIF previews).
@@ -19,6 +20,7 @@ mod camp_layout;
 pub(crate) mod font_data;
 pub mod model;
 pub mod pixel_font;
+pub mod saves_ui;
 pub mod scene;
 pub(crate) mod ui;
 
@@ -111,6 +113,7 @@ impl Plugin for MenuPlugin {
             .init_resource::<MenuReady>()
             .init_resource::<GamePreload>()
             .init_resource::<model::MenuModel>()
+            .init_resource::<saves_ui::SaveSlots>()
             .init_resource::<MenuTransition>()
             .add_systems(
                 OnEnter(AppState::MainMenu),
@@ -131,6 +134,7 @@ impl Plugin for MenuPlugin {
                     ui::menu_keyboard,
                     ui::refresh_buttons,
                     ui::refresh_settings_panel,
+                    saves_ui::refresh_saves_panel,
                     run_transition,
                     scene::animate_patches,
                     scene::animate_eyes,
@@ -370,25 +374,45 @@ fn env_f32(key: &str) -> Option<f32> {
     std::env::var(key).ok().and_then(|v| v.parse().ok())
 }
 
+/// `CROWNWIND_SLOT` as a 1-based slot number, if valid.
+pub fn autostart_slot(get: impl Fn(&str) -> Option<String>) -> Option<usize> {
+    get("CROWNWIND_SLOT")
+        .and_then(|v| v.trim().parse::<usize>().ok())
+        .filter(|n| (1..=crate::saves::SLOTS).contains(n))
+}
+
+#[allow(clippy::too_many_arguments)]
 fn menu_autostart(
     time: Res<Time<Real>>,
     ready: Res<MenuReady>,
     mut transition: ResMut<MenuTransition>,
-    model: Res<model::MenuModel>,
-    mut waited: Local<f32>,
+    mut model: ResMut<model::MenuModel>,
+    saves: Res<crate::saves::SaveStore>,
+    mut slots: ResMut<saves_ui::SaveSlots>,
+    mut active: ResMut<crate::saves::ActiveSlot>,
+    mut state: Local<(f32, bool)>,
 ) {
     let Some(at) = env_f32("CROWNWIND_MENU_AUTOSTART") else {
         return;
     };
-    if !ready.0 {
+    // Once per run: coming back to the menu must not start again.
+    if !ready.0 || state.1 {
         return;
     }
     // Counted from when the menu is visible (after its fade-in).
-    *waited += time.delta_secs();
-    if *waited >= at + MENU_SETTLE + MENU_FADE_IN
-        && let Some(model::MenuAction::StartSinglePlayer) = model.activate(0)
-    {
-        request_start(&mut transition);
+    state.0 += time.delta_secs();
+    if state.0 < at + MENU_SETTLE + MENU_FADE_IN {
+        return;
+    }
+    state.1 = true;
+    // Same path as Enter on "Tek Oyunculu", then on the slot.
+    saves_ui::reload(&mut slots, &saves);
+    model.open_saves();
+    if let Some(slot) = autostart_slot(|k| std::env::var(k).ok()) {
+        let is_new = slots.0[slot - 1] == crate::saves::SlotState::Empty;
+        if slots.0[slot - 1] != crate::saves::SlotState::Corrupt {
+            saves_ui::play_slot(slot, is_new, &slots, &saves, &mut active, &mut transition);
+        }
     }
 }
 
@@ -433,6 +457,16 @@ mod tests {
         assert!((intro_alpha(MENU_SETTLE + MENU_FADE_IN * 0.5) - 0.5).abs() < 1e-5);
         assert_eq!(intro_alpha(MENU_SETTLE + MENU_FADE_IN), 0.0);
         assert_eq!(intro_alpha(100.0), 0.0);
+    }
+
+    #[test]
+    fn autostart_slot_parsing() {
+        let env = |v: &'static str| move |k: &str| (k == "CROWNWIND_SLOT").then(|| v.to_string());
+        assert_eq!(autostart_slot(env("2")), Some(2));
+        assert_eq!(autostart_slot(env("0")), None);
+        assert_eq!(autostart_slot(env("4")), None);
+        assert_eq!(autostart_slot(env("x")), None);
+        assert_eq!(autostart_slot(|_| None), None);
     }
 
     #[test]

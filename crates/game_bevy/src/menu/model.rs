@@ -2,7 +2,57 @@
 //! keyboard navigation, activation, animation frame timing and the blink
 //! schedule.
 
+use crate::saves::{SLOTS, SlotState, chapter_label, relative_age};
 use crate::settings::Settings;
+
+pub const SAVES_TITLE: &str = "Kayıt seç";
+pub const SAVES_HINT: &str = "↑↓  Seç      Enter  Oyna      Del  Sil      Esc  Geri";
+
+/// The delete confirmation question for slot `slot` (1-based).
+pub fn confirm_text(slot: usize) -> String {
+    format!("Kayıt {slot} silinsin mi? Bu geri alınamaz.")
+}
+
+/// Two text lines for slot `index` (0-based) in the save panel.
+pub fn slot_lines(index: usize, state: &SlotState, now: u64) -> (String, String) {
+    let title = format!("Kayıt {}", index + 1);
+    let detail = match state {
+        SlotState::Empty => "Yeni oyun".to_string(),
+        SlotState::Corrupt => "Bozuk kayıt — yalnızca silinebilir".to_string(),
+        SlotState::Used(d) => {
+            let base = format!(
+                "{} · {}",
+                chapter_label(d.chapter),
+                relative_age(now, d.saved_at)
+            );
+            if d.completed >= 1 {
+                format!("Tamamlandı · {base}")
+            } else {
+                base
+            }
+        }
+    };
+    (title, detail)
+}
+
+/// What the save panel does with the highlighted entry.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SavesAction {
+    /// Play slot `slot` (1-based); `new_game` when it was empty.
+    Play {
+        slot: usize,
+        new_game: bool,
+    },
+    Back,
+}
+
+/// Highlighted button of the delete confirmation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ConfirmChoice {
+    #[default]
+    Cancel,
+    Delete,
+}
 
 /// Main-menu entries, top to bottom.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -46,7 +96,7 @@ impl MenuItem {
 /// What activating an entry does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MenuAction {
-    StartSinglePlayer,
+    OpenSaves,
     OpenSettings,
 }
 
@@ -56,6 +106,7 @@ pub enum MenuScreen {
     #[default]
     Main,
     Settings,
+    Saves,
 }
 
 /// Settings panel entries, top to bottom.
@@ -90,6 +141,11 @@ pub struct MenuModel {
     pub selected: usize,
     pub screen: MenuScreen,
     pub settings_selected: usize,
+    /// Save panel highlight: 0..SLOTS are the slots, SLOTS is "Geri".
+    pub saves_selected: usize,
+    /// Slot (1-based) whose deletion is being confirmed.
+    pub confirm_delete: Option<usize>,
+    pub confirm_choice: ConfirmChoice,
 }
 
 impl MenuModel {
@@ -113,7 +169,7 @@ impl MenuModel {
     /// Activate entry `index`; `None` for disabled entries.
     pub fn activate(&self, index: usize) -> Option<MenuAction> {
         match MenuItem::ALL.get(index)? {
-            MenuItem::SinglePlayer => Some(MenuAction::StartSinglePlayer),
+            MenuItem::SinglePlayer => Some(MenuAction::OpenSaves),
             MenuItem::Settings => Some(MenuAction::OpenSettings),
             MenuItem::Multiplayer => None,
         }
@@ -132,6 +188,69 @@ impl MenuModel {
     pub fn close_settings(&mut self) {
         self.screen = MenuScreen::Main;
         self.selected = 2;
+    }
+
+    pub fn open_saves(&mut self) {
+        self.screen = MenuScreen::Saves;
+        self.saves_selected = 0;
+        self.confirm_delete = None;
+    }
+
+    /// Back to the main buttons, with "Tek Oyunculu" highlighted.
+    pub fn close_saves(&mut self) {
+        self.screen = MenuScreen::Main;
+        self.selected = 0;
+        self.confirm_delete = None;
+    }
+
+    pub fn saves_navigate(&mut self, delta: i32) {
+        let n = SLOTS as i32 + 1;
+        self.saves_selected = (self.saves_selected as i32 + delta).rem_euclid(n) as usize;
+    }
+
+    pub fn saves_activate(&self, slots: &[SlotState; SLOTS]) -> Option<SavesAction> {
+        if self.saves_selected == SLOTS {
+            return Some(SavesAction::Back);
+        }
+        let slot = self.saves_selected + 1;
+        match slots[self.saves_selected] {
+            SlotState::Empty => Some(SavesAction::Play {
+                slot,
+                new_game: true,
+            }),
+            SlotState::Used(_) => Some(SavesAction::Play {
+                slot,
+                new_game: false,
+            }),
+            SlotState::Corrupt => None,
+        }
+    }
+
+    /// Delete key / "Sil": ask about the highlighted used or corrupt slot.
+    pub fn saves_delete_key(&mut self, slots: &[SlotState; SLOTS]) {
+        if let Some(state) = slots.get(self.saves_selected)
+            && *state != SlotState::Empty
+        {
+            self.confirm_delete = Some(self.saves_selected + 1);
+            self.confirm_choice = ConfirmChoice::Cancel;
+        }
+    }
+
+    pub fn confirm_navigate(&mut self) {
+        self.confirm_choice = match self.confirm_choice {
+            ConfirmChoice::Cancel => ConfirmChoice::Delete,
+            ConfirmChoice::Delete => ConfirmChoice::Cancel,
+        };
+    }
+
+    pub fn confirm_escape(&mut self) {
+        self.confirm_delete = None;
+    }
+
+    /// Closes the box; the slot to delete if "Sil" was chosen.
+    pub fn confirm_accept(&mut self) -> Option<usize> {
+        let slot = self.confirm_delete.take()?;
+        (self.confirm_choice == ConfirmChoice::Delete).then_some(slot)
     }
 
     pub fn settings_navigate(&mut self, delta: i32) {
@@ -266,7 +385,7 @@ mod tests {
     #[test]
     fn disabled_entries_never_activate() {
         let mut m = MenuModel::default();
-        assert_eq!(m.activate_selected(), Some(MenuAction::StartSinglePlayer));
+        assert_eq!(m.activate_selected(), Some(MenuAction::OpenSaves));
         m.navigate(1);
         assert_eq!(m.activate_selected(), None);
         m.navigate(1);
@@ -296,6 +415,133 @@ mod tests {
         assert_eq!(m.settings_activate(9), None);
         m.close_settings();
         assert_eq!((m.screen, m.selected), (MenuScreen::Main, 2));
+    }
+
+    use crate::saves::{SaveData, SlotState};
+
+    fn used(completed: u32) -> SlotState {
+        SlotState::Used(SaveData {
+            chapter: 1,
+            completed,
+            saved_at: 1_000_000 - 2 * 3600,
+        })
+    }
+
+    #[test]
+    fn single_player_opens_saves() {
+        let mut m = MenuModel::default();
+        assert_eq!(m.activate(0), Some(MenuAction::OpenSaves));
+        m.open_saves();
+        assert_eq!((m.screen, m.saves_selected), (MenuScreen::Saves, 0));
+        m.saves_navigate(-1);
+        assert_eq!(m.saves_selected, 3, "wraps to Geri");
+        m.close_saves();
+        assert_eq!((m.screen, m.selected), (MenuScreen::Main, 0));
+    }
+
+    #[test]
+    fn slot_actions() {
+        let slots = [SlotState::Empty, used(0), SlotState::Corrupt];
+        let mut m = MenuModel::default();
+        m.open_saves();
+        assert_eq!(
+            m.saves_activate(&slots),
+            Some(SavesAction::Play {
+                slot: 1,
+                new_game: true
+            })
+        );
+        m.saves_navigate(1);
+        assert_eq!(
+            m.saves_activate(&slots),
+            Some(SavesAction::Play {
+                slot: 2,
+                new_game: false
+            })
+        );
+        m.saves_navigate(1);
+        assert_eq!(m.saves_activate(&slots), None, "corrupt is not playable");
+        m.saves_navigate(1);
+        assert_eq!(m.saves_activate(&slots), Some(SavesAction::Back));
+    }
+
+    #[test]
+    fn delete_confirm_defaults_to_cancel() {
+        let slots = [SlotState::Empty, used(0), SlotState::Corrupt];
+        let mut m = MenuModel::default();
+        m.open_saves();
+        m.saves_delete_key(&slots);
+        assert_eq!(m.confirm_delete, None, "empty slot: nothing to delete");
+        m.saves_navigate(1);
+        m.saves_delete_key(&slots);
+        assert_eq!(m.confirm_delete, Some(2));
+        assert_eq!(m.confirm_choice, ConfirmChoice::Cancel);
+        assert_eq!(m.confirm_accept(), None);
+        assert_eq!(m.confirm_delete, None);
+        m.saves_delete_key(&slots);
+        m.confirm_navigate();
+        assert_eq!(m.confirm_choice, ConfirmChoice::Delete);
+        assert_eq!(m.confirm_accept(), Some(2));
+        assert_eq!(m.confirm_delete, None);
+        m.saves_navigate(1);
+        m.saves_delete_key(&slots);
+        assert_eq!(m.confirm_delete, Some(3), "corrupt can be deleted");
+        m.confirm_escape();
+        assert_eq!(m.confirm_delete, None);
+        assert_eq!(m.screen, MenuScreen::Saves);
+    }
+
+    #[test]
+    fn slot_lines_text() {
+        let now = 1_000_000;
+        assert_eq!(
+            slot_lines(0, &SlotState::Empty, now),
+            ("Kayıt 1".to_string(), "Yeni oyun".to_string())
+        );
+        assert_eq!(
+            slot_lines(1, &used(0), now).1,
+            "Chapter I · Windwood Forest · 2 saat önce"
+        );
+        assert_eq!(
+            slot_lines(1, &used(1), now).1,
+            "Tamamlandı · Chapter I · Windwood Forest · 2 saat önce"
+        );
+        assert_eq!(
+            slot_lines(2, &SlotState::Corrupt, now),
+            (
+                "Kayıt 3".to_string(),
+                "Bozuk kayıt — yalnızca silinebilir".to_string()
+            )
+        );
+    }
+
+    #[test]
+    fn saves_labels_have_glyphs() {
+        use crate::menu::font_data::{SANS_SMALL, SERIF};
+        let now = 1_000_000;
+        let mut texts = vec![
+            SAVES_TITLE.to_string(),
+            SAVES_HINT.to_string(),
+            confirm_text(2),
+            "Vazgeç".into(),
+            "Sil".into(),
+            "Geri".into(),
+            "Kaydedildi — Kayıt 2".into(),
+            "Kaydedilemedi".into(),
+        ];
+        for st in [SlotState::Empty, used(1), SlotState::Corrupt] {
+            let (a, b) = slot_lines(0, &st, now);
+            texts.push(a);
+            texts.push(b);
+        }
+        for t in texts {
+            for ch in t.chars().filter(|c| *c != ' ') {
+                assert!(
+                    SANS_SMALL.glyph(ch).is_some() && SERIF.glyph(ch).is_some(),
+                    "{ch:?} in {t}"
+                );
+            }
+        }
     }
 
     #[test]

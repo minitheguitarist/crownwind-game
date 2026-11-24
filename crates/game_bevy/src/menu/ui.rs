@@ -15,7 +15,7 @@ use super::camp_layout::LOGO_SIZE;
 use super::font_data::{SANS_SMALL, SERIF};
 use super::model::{MenuAction, MenuItem, MenuModel, MenuScreen, SettingsAction, SettingsItem};
 use super::pixel_font::{Bitmap, PixelFont};
-use super::{AppState, FadeOverlay, MenuArt, MenuCamera, MenuTransition, request_start};
+use super::{AppState, FadeOverlay, MenuArt, MenuCamera, MenuTransition};
 use crate::settings::{Settings, SettingsStore};
 
 pub(crate) const BUTTON_W: f32 = 188.0;
@@ -65,6 +65,7 @@ pub struct ControlsHint;
 pub struct ControlsImages {
     pub main: (Handle<Image>, Vec2),
     pub settings: (Handle<Image>, Vec2),
+    pub saves: (Handle<Image>, Vec2),
 }
 
 /// Pre-rendered "why disabled" captions, one per menu entry.
@@ -85,7 +86,7 @@ pub fn bitmap_image(b: &Bitmap) -> Image {
     )
 }
 
-fn text_node(
+pub(crate) fn text_node(
     images: &mut Assets<Image>,
     font: &PixelFont,
     text: &str,
@@ -210,6 +211,7 @@ pub fn spawn_menu_ui(
         ))
         .id();
     spawn_settings_panel(&mut commands, &mut images, &marker, &settings, column);
+    super::saves_ui::spawn_saves_panel(&mut commands, &mut images, &marker, column);
 
     for (index, item) in MenuItem::ALL.into_iter().enumerate() {
         let button = commands
@@ -238,7 +240,9 @@ pub fn spawn_menu_ui(
             .observe(
                 move |click: On<PointerClick>,
                       mut model: ResMut<MenuModel>,
-                      mut transition: ResMut<MenuTransition>| {
+                      transition: Res<MenuTransition>,
+                      saves: Res<crate::saves::SaveStore>,
+                      mut slots: ResMut<super::saves_ui::SaveSlots>| {
                     if click.button != PointerButton::Primary
                         || model.screen != MenuScreen::Main
                         || transition.started
@@ -247,7 +251,10 @@ pub fn spawn_menu_ui(
                     }
                     // Disabled entries return `None`: the click does nothing.
                     match model.activate(index) {
-                        Some(MenuAction::StartSinglePlayer) => request_start(&mut transition),
+                        Some(MenuAction::OpenSaves) => {
+                            super::saves_ui::reload(&mut slots, &saves);
+                            model.open_saves();
+                        }
                         Some(MenuAction::OpenSettings) => model.open_settings(),
                         None => {}
                     }
@@ -341,6 +348,7 @@ pub fn spawn_menu_ui(
     commands.insert_resource(ControlsImages {
         main: controls(&mut images, "↑↓  Seç      Enter  Onayla"),
         settings: controls(&mut images, "↑↓  Seç      Enter  Değiştir      Esc  Geri"),
+        saves: controls(&mut images, super::model::SAVES_HINT),
     });
     let (img, node) = text_node(
         &mut images,
@@ -484,12 +492,16 @@ fn run_settings_action(
 
 /// Arrow keys / W-S move the highlight; Enter or Space runs it if enabled.
 /// In the settings panel ←/→ also toggle subtitles and Esc goes back.
+#[allow(clippy::too_many_arguments)]
 pub fn menu_keyboard(
     keys: Res<ButtonInput<KeyCode>>,
     mut model: ResMut<MenuModel>,
     mut transition: ResMut<MenuTransition>,
     mut settings: ResMut<Settings>,
     store: Res<SettingsStore>,
+    saves: Res<crate::saves::SaveStore>,
+    mut active: ResMut<crate::saves::ActiveSlot>,
+    mut slots: ResMut<super::saves_ui::SaveSlots>,
 ) {
     if transition.started {
         return;
@@ -507,12 +519,23 @@ pub fn menu_keyboard(
             }
             if confirm {
                 match model.activate_selected() {
-                    Some(MenuAction::StartSinglePlayer) => request_start(&mut transition),
+                    Some(MenuAction::OpenSaves) => {
+                        super::saves_ui::reload(&mut slots, &saves);
+                        model.open_saves();
+                    }
                     Some(MenuAction::OpenSettings) => model.open_settings(),
                     None => {}
                 }
             }
         }
+        MenuScreen::Saves => super::saves_ui::saves_keys(
+            &keys,
+            &mut model,
+            &mut slots,
+            &saves,
+            &mut active,
+            &mut transition,
+        ),
         MenuScreen::Settings => {
             if up {
                 model.settings_navigate(-1);
@@ -597,11 +620,8 @@ pub fn refresh_settings_panel(
         return;
     }
     let open = model.screen == MenuScreen::Settings;
-    let (main_display, panel_display) = if open {
-        (Display::None, Display::Flex)
-    } else {
-        (Display::Flex, Display::None)
-    };
+    let show = |on: bool| if on { Display::Flex } else { Display::None };
+    let (main_display, panel_display) = (show(model.screen == MenuScreen::Main), show(open));
     for mut node in &mut main {
         if node.display != main_display {
             node.display = main_display;
@@ -638,10 +658,10 @@ pub fn refresh_settings_panel(
         };
     }
     if let (Some(controls), Ok((mut img, mut node))) = (controls, hint.single_mut()) {
-        let (handle, size) = if open {
-            &controls.settings
-        } else {
-            &controls.main
+        let (handle, size) = match model.screen {
+            MenuScreen::Main => &controls.main,
+            MenuScreen::Settings => &controls.settings,
+            MenuScreen::Saves => &controls.saves,
         };
         if img.image != *handle {
             img.image = handle.clone();
@@ -719,9 +739,30 @@ mod tests {
     use super::*;
     use bevy::state::app::StatesPlugin;
 
+    use crate::saves::{ActiveSlot, SaveStore, SlotState};
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    static DIRS: AtomicUsize = AtomicUsize::new(0);
+
+    fn temp_saves() -> std::path::PathBuf {
+        std::env::temp_dir().join(format!(
+            "crownwind-menu-{}-{}",
+            std::process::id(),
+            DIRS.fetch_add(1, Ordering::Relaxed)
+        ))
+    }
+
     fn menu_app() -> App {
         let mut app = App::new();
+        let dir = temp_saves();
+        let _ = std::fs::remove_dir_all(&dir);
         app.add_plugins((MinimalPlugins, StatesPlugin))
+            .insert_resource(SaveStore {
+                dir: Some(dir),
+                persist: true,
+            })
+            .init_resource::<ActiveSlot>()
+            .init_resource::<super::super::saves_ui::SaveSlots>()
             .init_resource::<ButtonInput<KeyCode>>()
             .init_resource::<MenuModel>()
             .init_resource::<MenuTransition>()
@@ -810,7 +851,8 @@ mod tests {
         assert_eq!(app.world().resource::<MenuModel>().selected, 2);
         press(&mut app, KeyCode::ArrowDown); // wraps to Tek Oyunculu
         assert_eq!(app.world().resource::<MenuModel>().selected, 0);
-        press(&mut app, KeyCode::Enter);
+        press(&mut app, KeyCode::Enter); // opens Kayıt seç
+        press(&mut app, KeyCode::Enter); // empty Kayıt 1 → new game
         assert!(app.world().resource::<MenuTransition>().started);
     }
 
@@ -822,5 +864,81 @@ mod tests {
                 assert_eq!(d.pixel(x, y), d.pixel(4 - x, y));
             }
         }
+    }
+
+    fn store(app: &App) -> SaveStore {
+        app.world().resource::<SaveStore>().clone()
+    }
+
+    fn screen(app: &App) -> super::super::model::MenuScreen {
+        app.world().resource::<MenuModel>().screen
+    }
+
+    #[test]
+    fn keyboard_new_game_sets_active_slot_and_writes() {
+        let mut app = menu_app();
+        press(&mut app, KeyCode::Enter); // Tek Oyunculu → Kayıt seç
+        assert_eq!(screen(&app), super::super::model::MenuScreen::Saves);
+        assert!(!app.world().resource::<MenuTransition>().started);
+        press(&mut app, KeyCode::Enter); // Kayıt 1 (empty)
+        assert!(app.world().resource::<MenuTransition>().started);
+        assert_eq!(
+            *app.world().resource::<ActiveSlot>(),
+            ActiveSlot {
+                slot: Some(1),
+                chapter: 1,
+                new_game: true
+            }
+        );
+        assert!(matches!(store(&app).load(1), SlotState::Used(_)));
+    }
+
+    #[test]
+    fn used_slot_plays_without_story() {
+        let mut app = menu_app();
+        store(&app).write(2, &crate::saves::new_game(5));
+        press(&mut app, KeyCode::Enter);
+        press(&mut app, KeyCode::ArrowDown);
+        press(&mut app, KeyCode::Enter);
+        let active = app.world().resource::<ActiveSlot>().clone();
+        assert_eq!((active.slot, active.new_game), (Some(2), false));
+        assert!(app.world().resource::<MenuTransition>().started);
+    }
+
+    #[test]
+    fn delete_with_confirmation() {
+        let mut app = menu_app();
+        store(&app).write(1, &crate::saves::new_game(5));
+        press(&mut app, KeyCode::Enter); // open saves (slot 1 highlighted)
+        press(&mut app, KeyCode::Delete);
+        assert_eq!(app.world().resource::<MenuModel>().confirm_delete, Some(1));
+        press(&mut app, KeyCode::Enter); // default "Vazgeç"
+        assert!(matches!(store(&app).load(1), SlotState::Used(_)));
+        press(&mut app, KeyCode::KeyX);
+        press(&mut app, KeyCode::ArrowRight); // → "Sil"
+        press(&mut app, KeyCode::Enter);
+        assert_eq!(store(&app).load(1), SlotState::Empty);
+        assert_eq!(
+            app.world()
+                .resource::<super::super::saves_ui::SaveSlots>()
+                .0[0],
+            SlotState::Empty,
+            "panel reloads after delete"
+        );
+        assert!(!app.world().resource::<MenuTransition>().started);
+    }
+
+    #[test]
+    fn esc_closes_confirm_before_panel() {
+        let mut app = menu_app();
+        store(&app).write(1, &crate::saves::new_game(5));
+        press(&mut app, KeyCode::Enter);
+        press(&mut app, KeyCode::Delete);
+        press(&mut app, KeyCode::Escape);
+        assert_eq!(app.world().resource::<MenuModel>().confirm_delete, None);
+        assert_eq!(screen(&app), super::super::model::MenuScreen::Saves);
+        press(&mut app, KeyCode::Escape);
+        assert_eq!(screen(&app), super::super::model::MenuScreen::Main);
+        assert!(matches!(store(&app).load(1), SlotState::Used(_)));
     }
 }
