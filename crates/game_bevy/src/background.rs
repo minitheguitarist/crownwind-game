@@ -96,12 +96,14 @@ pub fn spawn_backdrop(
     art.0.push(sky.clone().untyped());
     art.0.push(forest.clone().untyped());
     commands.spawn((
+        DespawnOnExit(crate::AppState::InGame),
         SkyPlate,
         Sprite::from_image(sky),
         Transform::from_xyz(0.0, 0.0, Z_SKY),
     ));
     for k in 0..=2 {
         commands.spawn((
+            DespawnOnExit(crate::AppState::InGame),
             ForestPlate(k),
             Sprite::from_image(forest.clone()),
             Transform::from_xyz(0.0, 0.0, Z_FOREST),

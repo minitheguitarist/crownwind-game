@@ -114,6 +114,7 @@ pub fn spawn_camera(mut commands: Commands, sim: Res<GameSim>) {
         look_offset,
     });
     commands.spawn((
+        DespawnOnExit(crate::AppState::InGame),
         Camera2d,
         MainCamera,
         Projection::Orthographic(OrthographicProjection {

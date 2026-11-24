@@ -16,6 +16,7 @@ mod debug;
 mod effects;
 mod hud;
 pub mod intro;
+pub mod lifecycle;
 pub mod manifest;
 pub mod menu;
 pub mod readiness;
@@ -85,41 +86,36 @@ impl Plugin for GamePlugin {
             .add_plugins(saves::SavesPlugin)
             .add_plugins(menu::MenuPlugin)
             .add_plugins(intro::IntroPlugin)
-            // The world is built exactly once, when play begins (straight
-            // away when the menu is skipped: the initial state's OnEnter
-            // runs before Startup).
-            .add_systems(
-                OnEnter(AppState::InGame),
-                (
-                    world::spawn_level,
-                    background::spawn_backdrop,
-                    view::spawn_camera,
-                    hud::spawn_hud,
-                ),
+            // The world is rebuilt on every entry and removed on exit (see
+            // `lifecycle`). When the menu is skipped the initial state's
+            // OnEnter runs before Startup, so debug start options apply to
+            // the fresh simulation; the GameSim inserted above only serves
+            // Startup systems in runs that open on the menu.
+            ;
+        lifecycle::register(app);
+        app.add_systems(
+            Update,
+            (
+                check_art_ready,
+                control_keys,
+                pause_on_focus_loss,
+                simulate,
+                effects::process_events,
+                view::fit_integer_scale,
+                view::follow_camera,
+                world::sync_player,
+                animation::animate_prince,
+                animation::animate_princess,
+                world::sync_checkpoints,
+                effects::wall_slide_dust,
+                effects::animate_effects,
+                background::follow_backdrop,
+                hud::update_guide,
+                hud::update_hud,
             )
-            .add_systems(
-                Update,
-                (
-                    check_art_ready,
-                    control_keys,
-                    pause_on_focus_loss,
-                    simulate,
-                    effects::process_events,
-                    view::fit_integer_scale,
-                    view::follow_camera,
-                    world::sync_player,
-                    animation::animate_prince,
-                    animation::animate_princess,
-                    world::sync_checkpoints,
-                    effects::wall_slide_dust,
-                    effects::animate_effects,
-                    background::follow_backdrop,
-                    hud::update_guide,
-                    hud::update_hud,
-                )
-                    .chain()
-                    .run_if(in_state(AppState::InGame)),
-            );
+                .chain()
+                .run_if(in_state(AppState::InGame)),
+        );
         if review {
             app.add_systems(
                 OnEnter(AppState::InGame),

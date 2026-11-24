@@ -115,6 +115,7 @@ impl Plugin for MenuPlugin {
             .add_systems(
                 OnEnter(AppState::MainMenu),
                 (
+                    reset_menu_flags,
                     spawn_menu_camera,
                     scene::spawn_scene,
                     ui::spawn_menu_ui,
@@ -274,6 +275,17 @@ fn run_transition(
     }
 }
 
+/// The menu may be entered again from the game: start from a clean state.
+fn reset_menu_flags(
+    mut ready: ResMut<MenuReady>,
+    mut transition: ResMut<MenuTransition>,
+    mut model: ResMut<model::MenuModel>,
+) {
+    ready.0 = false;
+    *transition = MenuTransition::default();
+    *model = model::MenuModel::default();
+}
+
 fn release_menu(mut commands: Commands) {
     // Menu art is no longer referenced once the scene despawns; dropping the
     // handles lets Bevy free the textures. The preload handles are kept:
@@ -324,22 +336,31 @@ fn log_single_world_once(
     scene: Res<crate::readiness::SceneReady>,
     cameras: Query<(), With<crate::view::MainCamera>>,
     menu_cameras: Query<(), With<MenuCamera>>,
+    intro_cameras: Query<(), With<crate::intro::IntroCamera>>,
     players: Query<(), With<crate::world::PlayerRoot>>,
     mut done: Local<bool>,
 ) {
-    if *done || !scene.is_ready() {
+    // `SceneReady` is reset when the game is left, so this runs once per entry.
+    if !scene.is_ready() {
+        *done = false;
+        return;
+    }
+    if *done {
         return;
     }
     *done = true;
-    let (c, m, p) = (
+    let (c, m, i, p) = (
         cameras.iter().count(),
         menu_cameras.iter().count(),
+        intro_cameras.iter().count(),
         players.iter().count(),
     );
-    if c == 1 && m == 0 && p == 1 {
-        info!("world check: 1 game camera, 0 menu cameras, 1 player");
+    if c == 1 && m == 0 && i == 0 && p == 1 {
+        info!("world check: 1 game camera, 0 menu cameras, 0 intro cameras, 1 player");
     } else {
-        error!("world check FAILED: {c} game cameras, {m} menu cameras, {p} players");
+        error!(
+            "world check FAILED: {c} game cameras, {m} menu cameras, {i} intro cameras, {p} players"
+        );
     }
 }
 

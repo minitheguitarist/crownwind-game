@@ -71,6 +71,7 @@ fn burst(
         let max_life = 0.45 + 0.3 * hash01(seed.wrapping_add(i * 31 + 2));
         let p = snap(at);
         commands.spawn((
+            DespawnOnExit(crate::AppState::InGame),
             Particle {
                 velocity,
                 position: at,
@@ -179,6 +180,7 @@ pub fn wall_slide_dust(
     let at = Vec2::new(x, p.position.y + 4.0);
     let p0 = snap(at);
     commands.spawn((
+        DespawnOnExit(crate::AppState::InGame),
         Particle {
             velocity: Vec2::new(-f32::from(p.wall_dir) * 20.0, 25.0),
             position: at,

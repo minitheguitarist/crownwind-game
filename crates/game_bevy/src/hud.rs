@@ -160,6 +160,7 @@ pub fn spawn_hud(mut commands: Commands) {
 
     // Death flash (full screen, behind everything else).
     commands.spawn((
+        DespawnOnExit(crate::AppState::InGame),
         FlashOverlay,
         Node {
             position_type: PositionType::Absolute,
@@ -173,6 +174,7 @@ pub fn spawn_hud(mut commands: Commands) {
     // Status bar (top-left): TIME · DEATHS · CHECKPOINT.
     commands
         .spawn((
+            DespawnOnExit(crate::AppState::InGame),
             StatusBar,
             Node {
                 position_type: PositionType::Absolute,
@@ -195,9 +197,9 @@ pub fn spawn_hud(mut commands: Commands) {
 
     // Start guide (lower middle), fades once the player starts moving.
     commands
-        .spawn(full_screen(
-            AlignItems::FlexEnd,
-            UiRect::bottom(Val::Px(36.0)),
+        .spawn((
+            DespawnOnExit(crate::AppState::InGame),
+            full_screen(AlignItems::FlexEnd, UiRect::bottom(Val::Px(36.0))),
         ))
         .with_children(|p| {
             p.spawn((
@@ -211,13 +213,16 @@ pub fn spawn_hud(mut commands: Commands) {
 
     // Toast (upper middle).
     commands
-        .spawn(Node {
-            position_type: PositionType::Absolute,
-            width: Val::Percent(100.0),
-            top: Val::Px(60.0),
-            justify_content: JustifyContent::Center,
-            ..default()
-        })
+        .spawn((
+            DespawnOnExit(crate::AppState::InGame),
+            Node {
+                position_type: PositionType::Absolute,
+                width: Val::Percent(100.0),
+                top: Val::Px(60.0),
+                justify_content: JustifyContent::Center,
+                ..default()
+            },
+        ))
         .with_children(|p| {
             p.spawn((ToastText, label("", 20.0, GOOD)));
         });
@@ -225,6 +230,7 @@ pub fn spawn_hud(mut commands: Commands) {
     // Victory panel.
     commands
         .spawn((
+            DespawnOnExit(crate::AppState::InGame),
             VictoryPanel,
             full_screen(AlignItems::FlexStart, UiRect::top(Val::Px(110.0))),
             Visibility::Hidden,
@@ -241,6 +247,7 @@ pub fn spawn_hud(mut commands: Commands) {
     // Pause panel (also the place to re-read the controls).
     commands
         .spawn((
+            DespawnOnExit(crate::AppState::InGame),
             PausePanel,
             full_screen(AlignItems::FlexStart, UiRect::top(Val::Px(70.0))),
             Visibility::Hidden,
@@ -256,7 +263,11 @@ pub fn spawn_hud(mut commands: Commands) {
 
     // Loading notice, until the scene can actually be drawn.
     commands
-        .spawn((LoadingPanel, full_screen(AlignItems::Center, UiRect::ZERO)))
+        .spawn((
+            LoadingPanel,
+            DespawnOnExit(crate::AppState::InGame),
+            full_screen(AlignItems::Center, UiRect::ZERO),
+        ))
         .with_children(|p| {
             p.spawn(label("Loading Windwood...", 18.0, DIM));
         });

@@ -56,6 +56,7 @@ pub fn snap(v: Vec2) -> Vec2 {
 fn rect_sprite(commands: &mut Commands, rect: gc::Rect, color: Color, z: f32) {
     let c = rect.center();
     commands.spawn((
+        DespawnOnExit(crate::AppState::InGame),
         Sprite::from_color(color, Vec2::new(rect.w, rect.h)),
         Transform::from_xyz(c.x, c.y, z),
     ));
@@ -93,6 +94,7 @@ pub fn spawn_level(
             (Layer::Hazard, _) => Z_THORNS,
         };
         commands.spawn((
+            DespawnOnExit(crate::AppState::InGame),
             Sprite {
                 // One tile always covers one 16-unit cell, whatever the
                 // art's texel size (16 legacy, 32 for the M2 standard).
@@ -129,6 +131,7 @@ pub fn spawn_level(
             Z_CHECKPOINT + 0.01,
         );
         commands.spawn((
+            DespawnOnExit(crate::AppState::InGame),
             CheckpointFlag(i),
             Sprite::from_color(FLAG_IDLE, Vec2::new(12.0, 8.0)),
             Transform::from_xyz(base - 7.0, floor + 31.0, Z_CHECKPOINT + 0.01),
@@ -155,6 +158,7 @@ pub fn spawn_level(
     let idle_first = pm.clip("idle").map_or(0, |c| c.frames[0]);
     commands
         .spawn((
+            DespawnOnExit(crate::AppState::InGame),
             Transform::from_xyz(feet.x, feet.y, Z_PRINCESS),
             Visibility::default(),
         ))
@@ -193,6 +197,7 @@ pub fn spawn_level(
     let pos = snap(Vec2::new(level.spawn.x, level.spawn.y));
     commands
         .spawn((
+            DespawnOnExit(crate::AppState::InGame),
             PlayerRoot,
             Transform::from_xyz(pos.x, pos.y, Z_PLAYER),
             Visibility::default(),
