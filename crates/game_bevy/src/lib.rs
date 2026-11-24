@@ -15,6 +15,7 @@ mod background;
 mod debug;
 mod effects;
 mod hud;
+pub mod intro;
 pub mod manifest;
 pub mod menu;
 pub mod readiness;

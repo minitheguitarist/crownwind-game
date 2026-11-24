@@ -16,7 +16,7 @@
 //!   `CROWNWIND_MENU_FRAMES_SECS` s (default 6), then exit (GIF previews).
 
 mod camp_layout;
-mod font_data;
+pub(crate) mod font_data;
 pub mod model;
 pub mod pixel_font;
 pub mod scene;
