@@ -30,13 +30,14 @@ Plan: `crates/game_bevy/docs/2026-11-24-chapter1-cinematic-plan.md`
 
 `a89e11e` design · `28bec99` plan · `f36b873` font · `cd2feb9` settings ·
 `bd71232` script · `a188a61` timeline · `9305fa8` skip/title phases ·
-`6461db0` intro screen + flow · `d8a1ce4` settings menu · `6385ccf` clippy fix
+`6461db0` intro screen + flow · `d8a1ce4` settings menu · `6385ccf` clippy fix ·
+review fixes (shake edge, developer writes, early Space)
 
 ## Checks
 
 - `cargo fmt --all -- --check` → clean
 - `cargo clippy --workspace --all-targets -- -D warnings` → clean
-- `cargo test --workspace` → all pass (game_bevy 107, game_core 97 + 1 ignored, others)
+- `cargo test --workspace` → all pass (game_bevy 110, game_core 97 + 1 ignored, others)
 - `cargo check -p game_app` → ok
 - Real runs (screenshot capture, Wayland, 1280×720):
   - full forced story: 9 placeholder shots pan/zoom, crossfades, 6→7 black cut,
@@ -51,8 +52,10 @@ Plan: `crates/game_bevy/docs/2026-11-24-chapter1-cinematic-plan.md`
 
 `CROWNWIND_FORCE_STORY=1`, `CROWNWIND_SKIP_STORY=1`,
 `CROWNWIND_INTRO_FRAMES=<dir>` (+ `_STEP`), `CROWNWIND_INTRO_SPACE_AT=3,4`
-(scripted Space presses), `CROWNWIND_SETTINGS_PATH=<file>`. Developer runs
-(menu skipped, frame capture) never write the settings file.
+(scripted Space presses), `CROWNWIND_SETTINGS_PATH=<file>`. A run with the
+menu skipped or any developer switch (screenshot, autostart, menu/intro frames,
+forced/skipped story, scripted Space) never writes the player's settings file,
+unless `CROWNWIND_SETTINGS_PATH` names an explicit file.
 
 ## Needed for integration (human / Codex — `assets/` is not Claude's)
 

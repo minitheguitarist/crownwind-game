@@ -358,6 +358,22 @@ impl IntroModel {
     }
 }
 
+/// [`layer_rect`] plus camera shake (screen pixels, y down).
+pub fn place_layer(
+    view: (f32, f32),
+    image: (f32, f32),
+    f: Framing,
+    shake: (f32, f32),
+) -> ((f32, f32), (f32, f32)) {
+    let ((w, h), (ox, oy)) = layer_rect(view, image, f);
+    // Clamp after shaking so the picture never uncovers the view edge.
+    let (sx, sy) = (((w - view.0) / 2.0).max(0.0), ((h - view.1) / 2.0).max(0.0));
+    (
+        (w, h),
+        ((ox + shake.0).clamp(-sx, sx), (oy - shake.1).clamp(-sy, sy)),
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -597,6 +613,29 @@ mod tests {
             zoom: 2.0,
         });
         assert_eq!((g.cx, g.cy), (0.25, 0.75));
+    }
+
+    #[test]
+    fn shake_never_uncovers_the_view() {
+        let tl = Timeline::build(CHAPTER1);
+        let span = &tl.spans[5];
+        for view in [(1920.0, 1080.0), (1280.0, 1024.0), (3440.0, 1440.0)] {
+            let mut t = span.end - PUNCH_SECS;
+            while t < span.end {
+                let f = tl.sample(CHAPTER1, t);
+                for layer in &f.layers {
+                    let ((w, h), (ox, oy)) =
+                        place_layer(view, (1672.0, 941.0), layer.framing, f.shake);
+                    let e = 1e-2;
+                    assert!(ox - w / 2.0 <= -view.0 / 2.0 + e && ox + w / 2.0 >= view.0 / 2.0 - e);
+                    assert!(
+                        oy - h / 2.0 <= -view.1 / 2.0 + e && oy + h / 2.0 >= view.1 / 2.0 - e,
+                        "t {t}"
+                    );
+                }
+                t += 1.0 / 240.0;
+            }
+        }
     }
 
     #[test]

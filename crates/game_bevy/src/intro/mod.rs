@@ -30,7 +30,7 @@ use bevy::window::PrimaryWindow;
 use crate::AppState;
 use crate::settings::{Settings, SettingsStore};
 use crate::view::ui_scale_for;
-use model::{IntroEvent, IntroModel, Phase, StoryFrame, Timeline, layer_rect};
+use model::{IntroEvent, IntroModel, Phase, StoryFrame, Timeline, place_layer};
 use script::CHAPTER1;
 
 /// Longest wait for the first story image before starting anyway.
@@ -168,7 +168,16 @@ pub fn swallow_pressed_keys(mut keys: ResMut<ButtonInput<KeyCode>>) {
 }
 
 /// Space/Enter (new presses only) drive the model.
-pub fn intro_input(keys: Res<ButtonInput<KeyCode>>, mut model: ResMut<IntroModel>) {
+pub fn intro_input(
+    keys: Res<ButtonInput<KeyCode>>,
+    gate: Res<IntroGate>,
+    mut model: ResMut<IntroModel>,
+) {
+    // Before the story is on screen a press could arm an invisible hint and
+    // a second one would skip (and mark seen) a story nobody saw.
+    if !gate.open {
+        return;
+    }
     if keys.just_pressed(KeyCode::Space) {
         model.press_space();
     }
@@ -356,13 +365,12 @@ fn apply_layers(
             visibility.set_if_neq(Visibility::Hidden);
             continue;
         };
-        let ((w, h), (ox, oy)) = layer_rect(view, (size.x, size.y), layer.framing);
+        let ((w, h), (ox, oy)) = place_layer(view, (size.x, size.y), layer.framing, frame.0.shake);
         sprite.image = handle;
         sprite.custom_size = Some(Vec2::new(w, h));
         sprite.color = Color::WHITE.with_alpha(layer.alpha);
-        // Shake is in screen pixels, y down.
-        transform.translation.x = ox + frame.0.shake.0;
-        transform.translation.y = oy - frame.0.shake.1;
+        transform.translation.x = ox;
+        transform.translation.y = oy;
         visibility.set_if_neq(Visibility::Visible);
     }
 }
@@ -475,6 +483,17 @@ mod tests {
         keys.clear(); // held from before: no new press
         updates(&mut app, 5);
         assert_eq!(app.world().resource::<IntroModel>().hint_shown_at, None);
+    }
+
+    #[test]
+    fn space_before_gate_opens_is_ignored() {
+        let mut app = intro_app(true);
+        app.world_mut().resource_mut::<IntroGate>().open = false;
+        press(&mut app, KeyCode::Space);
+        press(&mut app, KeyCode::Space);
+        let m = app.world().resource::<IntroModel>();
+        assert_eq!(m.phase, Phase::Story);
+        assert_eq!(m.hint_shown_at, None);
     }
 
     #[test]

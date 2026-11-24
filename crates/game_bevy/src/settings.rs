@@ -8,8 +8,8 @@
 //! Location: `CROWNWIND_SETTINGS_PATH`, else `%APPDATA%\crownwind\settings.txt`
 //! (Windows), `$XDG_CONFIG_HOME/crownwind/settings.txt` or
 //! `$HOME/.config/crownwind/settings.txt`. A missing or broken file means
-//! defaults; a failed write is only logged. Developer runs (menu skipped,
-//! intro frame capture) never write the file.
+//! defaults; a failed write is only logged. Developer runs (menu skipped or
+//! any developer switch, see [`may_persist`]) never write the player's file.
 
 use std::path::PathBuf;
 
@@ -119,12 +119,30 @@ impl SettingsStore {
     }
 }
 
+/// Whether this run may write the settings file (from an env lookup).
+/// Developer runs (screenshots, autostart, forced/skipped story, scripted
+/// keys, frame capture) never touch the player's real settings file; with an
+/// explicit `CROWNWIND_SETTINGS_PATH` the file is the developer's own.
+pub fn may_persist(get: impl Fn(&str) -> Option<String>) -> bool {
+    const DEV: [&str; 8] = [
+        "CROWNWIND_SCREENSHOT",
+        "CROWNWIND_SCREENSHOT_SERIES",
+        "CROWNWIND_MENU_AUTOSTART",
+        "CROWNWIND_MENU_FRAMES",
+        "CROWNWIND_FORCE_STORY",
+        "CROWNWIND_SKIP_STORY",
+        "CROWNWIND_INTRO_SPACE_AT",
+        "CROWNWIND_INTRO_FRAMES",
+    ];
+    get("CROWNWIND_SETTINGS_PATH").is_some() || DEV.iter().all(|k| get(k).is_none())
+}
+
 pub struct SettingsPlugin;
 
 impl Plugin for SettingsPlugin {
     fn build(&self, app: &mut App) {
         let persist = crate::menu::initial_state() == crate::AppState::MainMenu
-            && std::env::var("CROWNWIND_INTRO_FRAMES").is_err();
+            && may_persist(|k| std::env::var(k).ok());
         let store = SettingsStore {
             path: settings_path_from(|k| std::env::var(k).ok(), cfg!(windows)),
             persist,
@@ -201,6 +219,32 @@ mod tests {
             Some("/h/.config/crownwind/settings.txt".into())
         );
         assert_eq!(settings_path_from(env(&[]), false), None);
+    }
+
+    #[test]
+    fn developer_runs_do_not_persist_unless_path_given() {
+        fn env(m: &'static [(&'static str, &'static str)]) -> impl Fn(&str) -> Option<String> {
+            move |k| m.iter().find(|(a, _)| *a == k).map(|(_, v)| v.to_string())
+        }
+        assert!(may_persist(env(&[])));
+        for key in [
+            "CROWNWIND_SCREENSHOT",
+            "CROWNWIND_SCREENSHOT_SERIES",
+            "CROWNWIND_MENU_AUTOSTART",
+            "CROWNWIND_MENU_FRAMES",
+            "CROWNWIND_FORCE_STORY",
+            "CROWNWIND_SKIP_STORY",
+            "CROWNWIND_INTRO_SPACE_AT",
+            "CROWNWIND_INTRO_FRAMES",
+        ] {
+            let one: &'static [(&'static str, &'static str)] = Box::leak(Box::new([(key, "1")]));
+            assert!(!may_persist(env(one)), "{key}");
+        }
+        // An explicit settings file is the developer's own: writing it is fine.
+        assert!(may_persist(env(&[
+            ("CROWNWIND_FORCE_STORY", "1"),
+            ("CROWNWIND_SETTINGS_PATH", "/tmp/x.txt")
+        ])));
     }
 
     #[test]
