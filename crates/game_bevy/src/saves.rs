@@ -121,7 +121,7 @@ pub fn saves_dir_from(get: impl Fn(&str) -> Option<String>, windows: bool) -> Op
 
 /// Settings rule, plus an explicit `CROWNWIND_SAVES_DIR` allows writing.
 pub fn may_persist_saves(get: impl Fn(&str) -> Option<String>) -> bool {
-    get("CROWNWIND_SAVES_DIR").is_some() || may_persist(get)
+    get("CROWNWIND_SAVES_DIR").is_some_and(|v| !v.is_empty()) || may_persist(get)
 }
 
 /// Where the slots live and whether this run may change them.
@@ -334,6 +334,15 @@ mod tests {
         assert!(may_persist_saves(env(&[
             ("CROWNWIND_FORCE_STORY", "1"),
             ("CROWNWIND_SAVES_DIR", "/s")
+        ])));
+        // Empty values point nowhere: the real saves stay protected.
+        assert!(!may_persist_saves(env(&[
+            ("CROWNWIND_FORCE_STORY", "1"),
+            ("CROWNWIND_SAVES_DIR", "")
+        ])));
+        assert!(!may_persist_saves(env(&[
+            ("CROWNWIND_FORCE_STORY", "1"),
+            ("CROWNWIND_SETTINGS_PATH", "")
         ])));
     }
 

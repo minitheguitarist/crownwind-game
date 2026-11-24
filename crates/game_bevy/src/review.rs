@@ -489,6 +489,21 @@ pub fn fixed_camera_center(mode: u8) -> Vec2 {
     Vec2::new(x, FLOOR_TY as f32 * t + crate::VIEW_HEIGHT * 0.5 - 50.0)
 }
 
+/// Review-mode per-frame systems (only while playing: the resources they
+/// use are removed when the game is left through the pause menu).
+pub fn register_update(app: &mut App) {
+    app.add_systems(
+        Update,
+        (
+            review_controls,
+            review_camera
+                .after(crate::view::follow_camera)
+                .before(crate::background::follow_backdrop),
+        )
+            .run_if(in_state(crate::AppState::InGame)),
+    );
+}
+
 pub fn review_controls(
     keys: Res<ButtonInput<KeyCode>>,
     mut state: ResMut<ReviewState>,
@@ -560,6 +575,19 @@ pub fn apply_review_env(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn review_systems_survive_leaving_the_game() {
+        use bevy::state::app::StatesPlugin;
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, StatesPlugin))
+            .init_resource::<ButtonInput<KeyCode>>()
+            .insert_resource(ReviewState { camera_mode: 1 })
+            .insert_state(crate::AppState::MainMenu);
+        register_update(&mut app);
+        // Guide and FollowCam are gone outside the game.
+        app.update();
+    }
 
     #[test]
     fn parses_sprite_specs() {

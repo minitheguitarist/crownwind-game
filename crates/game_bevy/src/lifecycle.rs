@@ -53,6 +53,7 @@ pub fn register(app: &mut App) {
                 crate::background::spawn_backdrop,
                 crate::view::spawn_camera,
                 crate::hud::spawn_hud,
+                crate::progress::spawn_save_notice,
             ),
         )
             .chain(),
@@ -83,6 +84,7 @@ mod tests {
         .init_resource::<ArtHandles>()
         .init_resource::<ArtReady>()
         .init_resource::<SceneReady>()
+        .init_resource::<crate::progress::SaveNotice>()
         .init_resource::<ActiveSlot>()
         .insert_resource(GameSim(gc::Simulation::new(
             gc::tutorial_level(),

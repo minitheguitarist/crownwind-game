@@ -145,6 +145,10 @@ fn controls_table(parent: &mut ChildSpawnerCommands) {
     }
 }
 
+/// Victory panel hint. HUD labels use Bevy's default font, which only has
+/// ASCII glyphs (like the rest of this English HUD).
+pub const VICTORY_HINT: &str = "R  Play again      Esc  Menu";
+
 pub fn spawn_hud(mut commands: Commands) {
     commands.insert_resource(Toast::default());
     commands.insert_resource(ScreenFlash::default());
@@ -233,7 +237,7 @@ pub fn spawn_hud(mut commands: Commands) {
                 .with_children(|b| {
                     b.spawn(label("Course complete!", 28.0, ACCENT));
                     b.spawn((VictoryText, label("", 18.0, TEXT)));
-                    b.spawn(label("R  Tekrar oyna      Esc  Menü", 15.0, DIM));
+                    b.spawn(label(VICTORY_HINT, 15.0, DIM));
                 });
         });
 
@@ -469,5 +473,17 @@ mod tests {
         assert_eq!(g.alpha, 0.0);
         g.step(0.0, 1.0);
         assert_eq!(g.alpha, 0.0);
+    }
+}
+
+#[cfg(test)]
+mod font_tests {
+    use super::*;
+
+    #[test]
+    fn default_font_labels_are_ascii() {
+        for t in [VICTORY_HINT, "Course complete!", "Loading Windwood..."] {
+            assert!(t.is_ascii(), "{t:?} needs glyphs the HUD font lacks");
+        }
     }
 }

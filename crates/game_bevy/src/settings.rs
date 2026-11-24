@@ -122,7 +122,8 @@ pub fn may_persist(get: impl Fn(&str) -> Option<String>) -> bool {
         "CROWNWIND_INTRO_SPACE_AT",
         "CROWNWIND_INTRO_FRAMES",
     ];
-    get("CROWNWIND_SETTINGS_PATH").is_some() || DEV.iter().all(|k| get(k).is_none())
+    get("CROWNWIND_SETTINGS_PATH").is_some_and(|v| !v.is_empty())
+        || DEV.iter().all(|k| get(k).is_none())
 }
 
 pub struct SettingsPlugin;

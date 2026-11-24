@@ -177,6 +177,7 @@ fn spawn_menu_camera(mut commands: Commands) {
 fn fit_menu_view(
     windows: Query<&Window, With<PrimaryWindow>>,
     mut camera: Query<&mut Camera, With<MenuCamera>>,
+    new_camera: Query<(), Added<MenuCamera>>,
     mut ui_scale: ResMut<UiScale>,
     mut last: Local<(UVec2, f32)>,
 ) {
@@ -185,7 +186,9 @@ fn fit_menu_view(
     };
     let physical = window.physical_size();
     let sf = window.scale_factor();
-    if physical.x == 0 || physical.y == 0 || (physical, sf) == *last {
+    // Back from the game: a new menu camera always needs a fit (the game
+    // changed UiScale), even when the window size did not change.
+    if physical.x == 0 || physical.y == 0 || ((physical, sf) == *last && new_camera.is_empty()) {
         return;
     }
     *last = (physical, sf);
@@ -304,6 +307,8 @@ fn spawn_game_fade_in(mut commands: Commands, came_from_menu: Res<MenuReady>) {
     }
     commands.spawn((
         GameFadeIn(0.0),
+        // Leaving before the scene was ready must not keep the menu black.
+        DespawnOnExit(AppState::InGame),
         Node {
             position_type: PositionType::Absolute,
             width: Val::Percent(100.0),
@@ -457,6 +462,55 @@ mod tests {
         assert!((intro_alpha(MENU_SETTLE + MENU_FADE_IN * 0.5) - 0.5).abs() < 1e-5);
         assert_eq!(intro_alpha(MENU_SETTLE + MENU_FADE_IN), 0.0);
         assert_eq!(intro_alpha(100.0), 0.0);
+    }
+
+    #[test]
+    fn menu_refits_when_menu_camera_is_rebuilt() {
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins)
+            .init_resource::<UiScale>()
+            .add_systems(Update, fit_menu_view);
+        app.world_mut().spawn((
+            Window {
+                resolution: bevy::window::WindowResolution::new(1280, 720),
+                ..default()
+            },
+            PrimaryWindow,
+        ));
+        let cam = app.world_mut().spawn((Camera::default(), MenuCamera)).id();
+        app.update();
+        let fitted = app.world().resource::<UiScale>().0;
+        assert_eq!(
+            fitted,
+            crate::view::ui_scale_for(UVec2::new(1280, 720), 1.0)
+        );
+        // The game set its own scale; the menu comes back with a new camera.
+        app.world_mut().resource_mut::<UiScale>().0 = 720.0 / 540.0;
+        app.world_mut().despawn(cam);
+        app.world_mut().spawn((Camera::default(), MenuCamera));
+        app.update();
+        assert_eq!(app.world().resource::<UiScale>().0, fitted);
+    }
+
+    #[test]
+    fn game_fade_in_is_removed_on_exit() {
+        use bevy::state::app::StatesPlugin;
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, StatesPlugin))
+            .insert_resource(MenuReady(true))
+            .insert_state(AppState::MainMenu)
+            .add_systems(OnEnter(AppState::InGame), spawn_game_fade_in);
+        let go = |app: &mut App, s| {
+            app.world_mut().resource_mut::<NextState<AppState>>().set(s);
+            app.update();
+        };
+        go(&mut app, AppState::InGame);
+        let mut q = app.world_mut().query::<&GameFadeIn>();
+        assert_eq!(q.iter(app.world()).count(), 1);
+        // Left before the scene was ready (pause menu during loading).
+        go(&mut app, AppState::MainMenu);
+        let mut q = app.world_mut().query::<&GameFadeIn>();
+        assert_eq!(q.iter(app.world()).count(), 0);
     }
 
     #[test]

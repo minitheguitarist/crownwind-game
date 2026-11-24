@@ -71,6 +71,7 @@ impl Plugin for GamePlugin {
             .insert_resource(AutoPause(true))
             .init_resource::<ArtHandles>()
             .init_resource::<ArtReady>()
+            .init_resource::<progress::SaveNotice>()
             .insert_resource(animation::PrinceManifest(
                 manifest::AnimationManifest::hero(),
             ))
@@ -106,6 +107,7 @@ impl Plugin for GamePlugin {
                 pause_on_focus_loss,
                 simulate,
                 progress::save_on_chapter_end,
+                progress::show_save_notice,
                 effects::process_events,
                 view::fit_integer_scale,
                 view::follow_camera,
@@ -127,16 +129,8 @@ impl Plugin for GamePlugin {
                 OnEnter(AppState::InGame),
                 review::setup_review.after(world::spawn_level),
             )
-            .add_systems(PostStartup, review::apply_review_env)
-            .add_systems(
-                Update,
-                (
-                    review::review_controls,
-                    review::review_camera
-                        .after(view::follow_camera)
-                        .before(background::follow_backdrop),
-                ),
-            );
+            .add_systems(PostStartup, review::apply_review_env);
+            review::register_update(app);
         }
     }
 }
