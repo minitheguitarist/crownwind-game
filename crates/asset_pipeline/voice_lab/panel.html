@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Crownwind · Ses seçmeleri</title>
+  <style>
+    :root { color-scheme: dark; --paper: #ede9df; --muted: #b8b2a6; --gold: #efd093; }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: var(--paper); background: #111817; font: 1rem/1.55 system-ui, sans-serif; }
+    main { max-width: 80rem; padding: 3rem clamp(1rem, 4vw, 4rem); margin: auto; }
+    h1, h2 { font-family: Georgia, serif; font-weight: 400; line-height: 1.15; margin: 0; }
+    h1 { font-size: clamp(2.2rem, 6vw, 4.75rem); }
+    h2 { font-size: clamp(1.3rem, 3vw, 2rem); }
+    p { margin: .5rem 0; color: var(--muted); }
+    a, header p { color: var(--gold); }
+    .filters { display: flex; flex-wrap: wrap; gap: 1rem; margin: 2rem 0 1rem; }
+    select { display: block; background: #222c29; color: var(--paper); padding: .45rem .75rem;
+             border: 1px solid #64716b; border-radius: .35rem; font: inherit; }
+    section { padding: 1.5rem 0; border-top: 1px solid #35413d; }
+    .takes { margin-top: 1.15rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: .7rem; }
+    .take { padding: 1rem; background: #1b2522; border: 1px solid #3b4b42; border-radius: .55rem; }
+    .take h3 { margin: 0; font-size: 1.1rem; }
+    .take small { display: block; color: var(--gold); font-weight: 400; }
+    .take label { display: block; font-size: .875rem; margin-top: .65rem; }
+    audio { display: block; width: 100%; height: 2.4rem; margin-top: .2rem; }
+    footer { border-top: 1px solid #35413d; padding-top: 1rem; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Crownwind ses seçmeleri</h1>
+  <p>Yapay zekâ ile üretilmiş Türkçe karakter sesleri. Karşılaştırmaya eşitlenmiş kayıtlarla başlayabilirsiniz.</p>
+  <p>Repliğin üstünde oyunculuk hedefi, her sesin altında model ayarı görünür.</p>
+  <div class="filters">
+    <label>Karakter <select id="character">
+      <option value="">Tümü</option>
+      <option value="kael">Kael</option>
+      <option value="elara">Elara</option>
+      <option value="anlatici">Anlatıcı</option>
+      <option value="komutan">Muhafız komutanı</option>
+    </select></label>
+    <label>Model <select id="model">
+      <option value="">Tümü</option>
+      <option value="seslen">Seslen TTS</option>
+      <option value="pocket">Pocket TTS Turkish</option>
+    </select></label>
+  </div>
+  <p id="count" aria-live="polite"></p>
+  <!-- SAMPLES -->
+  <footer>
+    <p>Seslen TTS · Mehmet Veysel Delibaş · <a href="https://huggingface.co/seslen-tr/seslen-tts">Model</a> ·
+       <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></p>
+    <p>Pocket TTS Turkish · Khaled Moawad, Ammar Rashed ve Ekrem Çetinkaya ·
+       <a href="https://huggingface.co/wite-tech/pocket-tts-turkish">Model</a> ·
+       <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> ·
+       <a href="https://github.com/kyutai-labs/pocket-tts">Kyutai Pocket TTS temel modeli</a></p>
+  </footer>
+</main>
+<script>
+  const character = document.querySelector('#character');
+  const model = document.querySelector('#model');
+  const sections = document.querySelectorAll('[data-character]');
+  const players = document.querySelectorAll('audio');
+
+  function filter() {
+    let visible = 0;
+    for (const section of sections) {
+      const showCharacter = !character.value || section.dataset.character === character.value;
+      let sectionCount = 0;
+      for (const take of section.querySelectorAll('[data-model]')) {
+        take.hidden = !showCharacter || Boolean(model.value && take.dataset.model !== model.value);
+        if (take.hidden) {
+          for (const player of take.querySelectorAll('audio')) player.pause();
+        } else {
+          sectionCount++;
+        }
+      }
+      visible += sectionCount;
+      section.hidden = sectionCount === 0;
+    }
+    document.querySelector('#count').textContent = visible
+      ? visible + ' kayıt satırı'
+      : 'Bu karakter için seçili modelde ses profili yok.';
+  }
+
+  character.addEventListener('change', filter);
+  model.addEventListener('change', filter);
+  document.addEventListener('play', event => {
+    for (const player of players) {
+      if (player !== event.target) player.pause();
+    }
+  }, true);
+  filter();
+</script>
+</body>
+</html>
