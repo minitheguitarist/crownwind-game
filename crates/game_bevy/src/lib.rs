@@ -20,6 +20,7 @@ pub mod manifest;
 pub mod menu;
 pub mod readiness;
 pub mod review;
+pub mod saves;
 mod settings;
 mod tiles;
 mod view;
@@ -81,6 +82,7 @@ impl Plugin for GamePlugin {
             .add_plugins(readiness::ReadinessPlugin)
             .add_plugins(debug::DebugPlugin)
             .add_plugins(settings::SettingsPlugin)
+            .add_plugins(saves::SavesPlugin)
             .add_plugins(menu::MenuPlugin)
             .add_plugins(intro::IntroPlugin)
             // The world is built exactly once, when play begins (straight
