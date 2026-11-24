@@ -71,16 +71,16 @@ const fn l(speaker: Speaker, text: &'static str) -> Line {
 
 use Speaker::{Commander, Elara, Guard, Kael, Narrator};
 
-// Framings are first estimates from the camera notes; tune them on the
-// real artwork.
+// Framings are tuned on the real artwork (subject positions read off a 0.1
+// grid). Centres closer to an edge than 0.5/zoom are clamped.
 pub const CHAPTER1: &[Shot] = &[
     Shot {
         // Camera: from the cabin, slowly in towards the couple.
         title: "Her şeyden uzakta",
         image: "cinematics/chapter1/shot01.png",
         min_secs: 7.0,
-        from: f(0.70, 0.45, 1.15),
-        to: f(0.30, 0.45, 1.35),
+        from: f(0.70, 0.40, 1.40),
+        to: f(0.30, 0.35, 1.70),
         exit: Exit::Crossfade,
         punch_in: false,
         lines: &[
@@ -99,8 +99,8 @@ pub const CHAPTER1: &[Shot] = &[
         title: "Küçük mutluluklar",
         image: "cinematics/chapter1/shot02.png",
         min_secs: 8.0,
-        from: f(0.50, 0.75, 1.25),
-        to: f(0.45, 0.30, 1.30),
+        from: f(0.50, 0.70, 1.35),
+        to: f(0.45, 0.30, 1.45),
         exit: Exit::Crossfade,
         punch_in: false,
         lines: &[
@@ -114,8 +114,8 @@ pub const CHAPTER1: &[Shot] = &[
         title: "Sıradan bir gün",
         image: "cinematics/chapter1/shot03.png",
         min_secs: 7.0,
-        from: f(0.30, 0.45, 1.20),
-        to: f(0.62, 0.45, 1.20),
+        from: f(0.30, 0.40, 1.35),
+        to: f(0.62, 0.40, 1.35),
         exit: Exit::Crossfade,
         punch_in: false,
         lines: &[
@@ -132,8 +132,8 @@ pub const CHAPTER1: &[Shot] = &[
         title: "Son vedalaşma",
         image: "cinematics/chapter1/shot04.png",
         min_secs: 6.0,
-        from: f(0.68, 0.50, 1.25),
-        to: f(0.22, 0.40, 1.30),
+        from: f(0.68, 0.42, 1.40),
+        to: f(0.30, 0.40, 1.60),
         exit: Exit::Crossfade,
         punch_in: false,
         lines: &[
@@ -146,8 +146,8 @@ pub const CHAPTER1: &[Shot] = &[
         title: "Ormandaki gölgeler",
         image: "cinematics/chapter1/shot05.png",
         min_secs: 6.0,
-        from: f(0.68, 0.45, 1.25),
-        to: f(0.25, 0.50, 1.25),
+        from: f(0.72, 0.42, 1.40),
+        to: f(0.32, 0.50, 1.35),
         exit: Exit::Crossfade,
         punch_in: false,
         lines: &[
@@ -163,8 +163,8 @@ pub const CHAPTER1: &[Shot] = &[
         title: "Paramparça olan huzur",
         image: "cinematics/chapter1/shot06.png",
         min_secs: 7.0,
-        from: f(0.50, 0.50, 1.05),
-        to: f(0.55, 0.30, 1.45),
+        from: f(0.55, 0.50, 1.08),
+        to: f(0.60, 0.30, 1.45),
         exit: Exit::ThroughBlack,
         punch_in: true,
         lines: &[
@@ -178,8 +178,8 @@ pub const CHAPTER1: &[Shot] = &[
         title: "Sessizliğe dönüş",
         image: "cinematics/chapter1/shot07.png",
         min_secs: 7.0,
-        from: f(0.25, 0.35, 1.30),
-        to: f(0.70, 0.60, 1.20),
+        from: f(0.30, 0.35, 1.45),
+        to: f(0.62, 0.55, 1.35),
         exit: Exit::Crossfade,
         punch_in: false,
         lines: &[
@@ -194,8 +194,8 @@ pub const CHAPTER1: &[Shot] = &[
         title: "Bir söz",
         image: "cinematics/chapter1/shot08.png",
         min_secs: 9.0,
-        from: f(0.55, 0.45, 1.10),
-        to: f(0.55, 0.32, 1.45),
+        from: f(0.52, 0.48, 1.30),
+        to: f(0.46, 0.30, 1.70),
         exit: Exit::Crossfade,
         punch_in: false,
         lines: &[
@@ -212,8 +212,8 @@ pub const CHAPTER1: &[Shot] = &[
         title: "Yolculuğun başlangıcı",
         image: "cinematics/chapter1/shot09.png",
         min_secs: 8.0,
-        from: f(0.45, 0.40, 1.35),
-        to: f(0.60, 0.45, 1.00),
+        from: f(0.42, 0.35, 1.50),
+        to: f(0.58, 0.45, 1.05),
         exit: Exit::ToBlack,
         punch_in: false,
         lines: &[

@@ -57,30 +57,22 @@ menu skipped or any developer switch (screenshot, autostart, menu/intro frames,
 forced/skipped story, scripted Space) never writes the player's settings file,
 unless `CROWNWIND_SETTINGS_PATH` names an explicit file.
 
-## Needed for integration (human / Codex — `assets/` is not Claude's)
+## Story art
 
-Add the story art as PNG (the workspace has no WebP support), ≈1672×941, sRGB:
-
-| file | image sent in chat |
-|---|---|
-| `assets/cinematics/chapter1/shot01.png` | 1 — picnic |
-| `shot02.png` | 2 — kitchen |
-| `shot03.png` | 3 — axe and basket at the door |
-| `shot04.png` | **5** — Kael walks off, Elara at the door |
-| `shot05.png` | **7** — guards watching from the trees |
-| `shot06.png` | 6 — Elara taken |
-| `shot07.png` | **4** — Kael returns, house wrecked |
-| `shot08.png` | 8 — Kael kneeling with the flower |
-| `shot09.png` | 9 — Kael sets out, dark forest |
-
-…and an `assets/ASSET_PROVENANCE.md` entry. Until then each shot shows a
-labelled placeholder (and Bevy logs "Path not found" once per shot).
+The user placed the nine images in `assets/story/` and asked Claude to move
+them into the game: they now live in `assets/cinematics/chapter1/shot01–09.png`
+(PNG 1672×941; the files arrived in reverse story order: shot01 = 9th file,
+shot02 = 8th, shot03 = 7th, shot04 = 5th, shot05 = 3rd, shot06 = 4th,
+shot07 = 6th, shot08 = 2nd, shot09 = 1st). The title-card reference
+screenshot moved to `crates/game_bevy/docs/title_card_reference.png`.
+Framings in `intro/script.rs` are tuned on this art and checked on a full
+capture run. Still open for the integrator: an `assets/ASSET_PROVENANCE.md`
+entry for the nine images (Codex-owned ledger, not edited here).
 
 ## Known limitations
 
-- Framings are first estimates; tune `CHAPTER1` framings in
-  `intro/script.rs` once the real images are in. Framing centres closer to the
-  edge than `0.5/zoom` are clamped, so some pans are gentler than written.
+- Framing centres closer to the edge than `0.5/zoom` are clamped (shot 9's
+  pull-back ends almost centred).
 - No audio (planned for the voice-over release).
 - Story length ≈83 s (subtitle reading rule 17 chars/s); constants in
   `intro/model.rs`.
