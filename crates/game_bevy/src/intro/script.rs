@@ -279,6 +279,25 @@ mod tests {
     }
 
     #[test]
+    fn every_line_fits_two_rows() {
+        for s in CHAPTER1 {
+            for l in s.lines {
+                let name = l
+                    .speaker
+                    .name()
+                    .map(|n| SANS_SMALL.measure(&format!("{n}:")) + 4)
+                    .unwrap_or(0);
+                let rows = SANS_SMALL.wrap(
+                    l.text,
+                    crate::intro::ui::SUBTITLE_W - name,
+                    crate::intro::ui::SUBTITLE_W,
+                );
+                assert!(rows.len() <= 2, "{}", l.text);
+            }
+        }
+    }
+
+    #[test]
     fn framings_are_sane() {
         for s in CHAPTER1 {
             for f in [s.from, s.to] {

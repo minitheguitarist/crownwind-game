@@ -20,7 +20,7 @@ pub(crate) mod font_data;
 pub mod model;
 pub mod pixel_font;
 pub mod scene;
-mod ui;
+pub(crate) mod ui;
 
 use bevy::camera::{ScalingMode, Viewport};
 use bevy::prelude::*;
@@ -34,6 +34,8 @@ use crate::view::{integer_scale, letterbox};
 pub enum AppState {
     #[default]
     MainMenu,
+    /// Chapter I story (first time only) and title card.
+    Intro,
     InGame,
 }
 
@@ -183,11 +185,7 @@ fn fit_menu_view(
     *last = (physical, sf);
     let n = integer_scale(physical);
     let lb = letterbox(physical, n);
-    ui_scale.0 = match lb {
-        Some(_) => n as f32 / sf,
-        // Smaller than one 640×360 view: fill the window.
-        None => (physical.x as f32 / 640.0).min(physical.y as f32 / 360.0) / sf,
-    };
+    ui_scale.0 = crate::view::ui_scale_for(physical, sf);
     if let Ok(mut c) = camera.single_mut() {
         c.viewport = lb.map(|(pos, size)| Viewport {
             physical_position: pos,
@@ -211,7 +209,16 @@ fn check_menu_ready(art: Res<MenuArt>, server: Res<AssetServer>, mut ready: ResM
     }
 }
 
-fn preload_game_art(assets: Res<AssetServer>, mut preload: ResMut<GamePreload>) {
+fn preload_game_art(
+    assets: Res<AssetServer>,
+    mut preload: ResMut<GamePreload>,
+    settings: Res<crate::settings::Settings>,
+    mut intro_art: ResMut<crate::intro::IntroArt>,
+) {
+    // The story images load while the menu is up (only if they will play).
+    if crate::intro::story_requested(settings.chapter1_seen) && intro_art.shots.is_empty() {
+        intro_art.shots = crate::intro::load_story_art(&assets);
+    }
     for path in [
         crate::tiles::TILES_PATH,
         crate::background::SKY_PATH,
@@ -260,7 +267,7 @@ fn run_transition(
         bg.0 = Color::srgba(0.0, 0.0, 0.0, a);
     }
     if transition.elapsed >= FADE_OUT {
-        next.set(AppState::InGame);
+        next.set(AppState::Intro);
     }
 }
 

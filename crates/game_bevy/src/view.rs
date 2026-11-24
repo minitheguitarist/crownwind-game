@@ -49,6 +49,19 @@ pub fn integer_scale(physical: UVec2) -> u32 {
     (sx.min(sy).floor() as u32).max(1)
 }
 
+/// UI scale where one UI unit is one 640×360 render pixel (menu and intro).
+pub fn ui_scale_for(physical: UVec2, scale_factor: f32) -> f32 {
+    let n = integer_scale(physical);
+    match letterbox(physical, n) {
+        Some(_) => n as f32 / scale_factor,
+        // Smaller than one 640×360 view: fill the window.
+        None => {
+            (physical.x as f32 / RENDER_WIDTH as f32).min(physical.y as f32 / RENDER_HEIGHT as f32)
+                / scale_factor
+        }
+    }
+}
+
 pub fn camera_bounds(level: &gc::Level) -> gc::Rect {
     let b = level.bounds();
     // Never look below the bottom of the terrain columns (the backdrop would
@@ -187,6 +200,14 @@ pub fn follow_camera(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ui_scale_matches_menu_rule() {
+        assert_eq!(ui_scale_for(UVec2::new(1920, 1080), 1.0), 3.0);
+        assert_eq!(ui_scale_for(UVec2::new(1280, 720), 2.0), 1.0);
+        // Smaller than one view: fill the window.
+        assert_eq!(ui_scale_for(UVec2::new(320, 180), 1.0), 0.5);
+    }
 
     #[test]
     fn integer_scale_picks_largest_fit() {

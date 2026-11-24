@@ -82,6 +82,7 @@ impl Plugin for GamePlugin {
             .add_plugins(debug::DebugPlugin)
             .add_plugins(settings::SettingsPlugin)
             .add_plugins(menu::MenuPlugin)
+            .add_plugins(intro::IntroPlugin)
             // The world is built exactly once, when play begins (straight
             // away when the menu is skipped: the initial state's OnEnter
             // runs before Startup).
