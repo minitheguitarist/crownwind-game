@@ -546,7 +546,7 @@ def logo():
 
 CHARSET = (
     "".join(chr(c) for c in range(33, 127))
-    + "ÇĞİÖŞÜçğıöşü·—↑↓←→"
+    + "ÇĞİÖŞÜçğıöşü·—↑↓←→âÂ…"
 )
 
 
@@ -679,4 +679,7 @@ def main():
 
 
 if __name__ == "__main__":
+    if "--fonts-only" in sys.argv:
+        write_font_data()
+        sys.exit(0)
     main()

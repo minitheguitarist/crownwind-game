@@ -70,6 +70,30 @@ impl PixelFont {
         w
     }
 
+    /// Word-wrap `text`: the first line fits `first_max` pixels, the rest
+    /// `max`. A single word wider than the limit gets a line of its own.
+    pub fn wrap(&self, text: &str, first_max: u32, max: u32) -> Vec<String> {
+        let mut lines: Vec<String> = Vec::new();
+        let mut current = String::new();
+        for word in text.split_whitespace() {
+            let limit = if lines.is_empty() { first_max } else { max };
+            let candidate = if current.is_empty() {
+                word.to_string()
+            } else {
+                format!("{current} {word}")
+            };
+            if current.is_empty() || self.measure(&candidate) <= limit {
+                current = candidate;
+            } else {
+                lines.push(std::mem::replace(&mut current, word.to_string()));
+            }
+        }
+        if !current.is_empty() {
+            lines.push(current);
+        }
+        lines
+    }
+
     /// Rasterize `text`: white glyphs, shadow one pixel down-right.
     pub fn render(&self, text: &str) -> Bitmap {
         let width = self.measure(text).max(1) + 1;
@@ -148,6 +172,31 @@ mod tests {
             }
         }
         assert!(bmp.rgba.chunks(4).any(|p| p == [255, 255, 255, 255]));
+    }
+
+    #[test]
+    fn subtitle_glyphs_exist() {
+        for ch in ['â', 'Â', '\'', '…'] {
+            assert!(SANS_SMALL.glyph(ch).is_some(), "SANS_SMALL {ch:?}");
+            assert!(SERIF.glyph(ch).is_some(), "SERIF {ch:?}");
+        }
+    }
+
+    #[test]
+    fn wrap_respects_widths() {
+        let text = "Dünyanın unuttuğu bir ormanda, iki insan kendilerine küçük bir dünya kurmuştu.";
+        let lines = SANS_SMALL.wrap(text, 120, 200);
+        assert!(lines.len() >= 2);
+        assert!(SANS_SMALL.measure(&lines[0]) <= 120);
+        for l in &lines[1..] {
+            assert!(SANS_SMALL.measure(l) <= 200);
+        }
+        assert_eq!(lines.join(" "), text);
+        assert_eq!(SANS_SMALL.wrap("", 100, 100), Vec::<String>::new());
+        assert_eq!(
+            SANS_SMALL.wrap("Uzuuuuuuuuuunkelime", 5, 5),
+            vec!["Uzuuuuuuuuuunkelime".to_string()]
+        );
     }
 
     #[test]
