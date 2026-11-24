@@ -19,6 +19,7 @@ pub mod intro;
 pub mod lifecycle;
 pub mod manifest;
 pub mod menu;
+pub mod pause;
 pub mod readiness;
 pub mod review;
 pub mod saves;
