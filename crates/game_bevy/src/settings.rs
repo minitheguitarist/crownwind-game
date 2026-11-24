@@ -2,7 +2,6 @@
 //!
 //! ```text
 //! subtitles=on
-//! chapter1_seen=false
 //! ```
 //!
 //! Location: `CROWNWIND_SETTINGS_PATH`, else `%APPDATA%\crownwind\settings.txt`
@@ -20,16 +19,11 @@ use bevy::prelude::*;
 pub struct Settings {
     /// Show subtitles in cinematics.
     pub subtitles: bool,
-    /// The Chapter I story cinematic has been played (or skipped) once.
-    pub chapter1_seen: bool,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self {
-            subtitles: true,
-            chapter1_seen: false,
-        }
+        Self { subtitles: true }
     }
 }
 
@@ -51,10 +45,8 @@ pub fn parse(text: &str) -> Settings {
         let Some(value) = parse_bool(value) else {
             continue;
         };
-        match key.trim() {
-            "subtitles" => s.subtitles = value,
-            "chapter1_seen" => s.chapter1_seen = value,
-            _ => {}
+        if key.trim() == "subtitles" {
+            s.subtitles = value;
         }
     }
     s
@@ -62,11 +54,7 @@ pub fn parse(text: &str) -> Settings {
 
 /// The file contents for `s`.
 pub fn serialize(s: &Settings) -> String {
-    format!(
-        "subtitles={}\nchapter1_seen={}\n",
-        if s.subtitles { "on" } else { "off" },
-        s.chapter1_seen
-    )
+    format!("subtitles={}\n", if s.subtitles { "on" } else { "off" })
 }
 
 /// Settings file location from an environment lookup (testable).
@@ -159,29 +147,22 @@ mod tests {
 
     #[test]
     fn defaults() {
-        assert_eq!(
-            Settings::default(),
-            Settings {
-                subtitles: true,
-                chapter1_seen: false
-            }
-        );
+        assert_eq!(Settings::default(), Settings { subtitles: true });
     }
 
     #[test]
     fn round_trip() {
-        for s in [
-            Settings {
-                subtitles: false,
-                chapter1_seen: true,
-            },
-            Settings::default(),
-        ] {
+        for s in [Settings { subtitles: false }, Settings::default()] {
             assert_eq!(parse(&serialize(&s)), s);
         }
+        assert_eq!(serialize(&Settings::default()), "subtitles=on\n");
+    }
+
+    #[test]
+    fn old_seen_key_is_ignored() {
         assert_eq!(
-            serialize(&Settings::default()),
-            "subtitles=on\nchapter1_seen=false\n"
+            parse("subtitles=off\nchapter1_seen=true\n"),
+            Settings { subtitles: false }
         );
     }
 
@@ -190,10 +171,7 @@ mod tests {
         assert_eq!(parse(""), Settings::default());
         assert_eq!(
             parse("garbage\n=\nfoo=bar\nsubtitles = OFF \r\nchapter1_seen=1\r\n"),
-            Settings {
-                subtitles: false,
-                chapter1_seen: true
-            }
+            Settings { subtitles: false }
         );
         assert_eq!(parse("subtitles=maybe"), Settings::default());
     }
@@ -254,10 +232,7 @@ mod tests {
             path: Some(root.join("nested").join("settings.txt")),
             persist: true,
         };
-        let s = Settings {
-            subtitles: false,
-            chapter1_seen: true,
-        };
+        let s = Settings { subtitles: false };
         store.save(&s);
         assert_eq!(store.load(), s);
         let off = SettingsStore {

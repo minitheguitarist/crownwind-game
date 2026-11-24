@@ -213,11 +213,13 @@ fn check_menu_ready(art: Res<MenuArt>, server: Res<AssetServer>, mut ready: ResM
 fn preload_game_art(
     assets: Res<AssetServer>,
     mut preload: ResMut<GamePreload>,
-    settings: Res<crate::settings::Settings>,
+    saves: Res<crate::saves::SaveStore>,
     mut intro_art: ResMut<crate::intro::IntroArt>,
 ) {
-    // The story images load while the menu is up (only if they will play).
-    if crate::intro::story_requested(settings.chapter1_seen) && intro_art.shots.is_empty() {
+    // The story images load while the menu is up, when a new game is
+    // possible (an empty slot) or the story is forced.
+    let new_game_possible = saves.load_all().contains(&crate::saves::SlotState::Empty);
+    if crate::intro::story_requested(new_game_possible) && intro_art.shots.is_empty() {
         intro_art.shots = crate::intro::load_story_art(&assets);
     }
     for path in [

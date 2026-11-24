@@ -28,7 +28,6 @@ use bevy::render::view::screenshot::{Screenshot, save_to_disk};
 use bevy::window::PrimaryWindow;
 
 use crate::AppState;
-use crate::settings::{Settings, SettingsStore};
 use crate::view::ui_scale_for;
 use model::{IntroEvent, IntroModel, Phase, StoryFrame, Timeline, place_layer};
 use script::CHAPTER1;
@@ -73,9 +72,10 @@ fn env_on(key: &str) -> bool {
 }
 
 /// Whether the story plays this time (settings + developer switches).
-pub fn story_requested(seen: bool) -> bool {
+/// Whether the story plays: a new save slot plays it once.
+pub fn story_requested(new_game: bool) -> bool {
     model::story_should_play(
-        seen,
+        !new_game,
         env_on("CROWNWIND_FORCE_STORY"),
         env_on("CROWNWIND_SKIP_STORY"),
     )
@@ -223,8 +223,6 @@ pub fn intro_tick(
     gate: Res<IntroGate>,
     mut model: ResMut<IntroModel>,
     mut frame: ResMut<IntroFrame>,
-    mut settings: ResMut<Settings>,
-    store: Res<SettingsStore>,
     mut next: ResMut<NextState<AppState>>,
 ) {
     if !gate.open {
@@ -234,10 +232,8 @@ pub fn intro_tick(
     let dt = time.delta_secs().min(MAX_STEP);
     for event in model.tick(dt, timeline.0.total) {
         match event {
-            IntroEvent::StoryEnded => {
-                settings.chapter1_seen = true;
-                store.save(&settings);
-            }
+            // The save slot already exists (created when it was chosen).
+            IntroEvent::StoryEnded => {}
             IntroEvent::EnterGame => next.set(AppState::InGame),
         }
     }
@@ -252,12 +248,17 @@ fn setup_intro(
     assets: Res<AssetServer>,
     mut images: ResMut<Assets<Image>>,
     mut art: ResMut<IntroArt>,
-    settings: Res<Settings>,
+    active: Res<crate::saves::ActiveSlot>,
 ) {
-    let play = story_requested(settings.chapter1_seen);
+    let play = story_requested(active.new_game);
     info!(
-        "intro: story {}",
-        if play { "plays" } else { "skipped (seen)" }
+        "intro: story {} (slot {:?})",
+        if play {
+            "plays"
+        } else {
+            "skipped (saved game)"
+        },
+        active.slot
     );
     if play {
         if art.shots.is_empty() {
@@ -435,6 +436,7 @@ fn intro_frames(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::settings::{Settings, SettingsStore};
     use bevy::state::app::StatesPlugin;
     use bevy::time::TimeUpdateStrategy;
     use std::time::Duration;
@@ -513,7 +515,7 @@ mod tests {
     }
 
     #[test]
-    fn space_twice_reaches_title_and_marks_seen() {
+    fn space_twice_reaches_title() {
         let mut app = intro_app(true);
         updates(&mut app, 5);
         press(&mut app, KeyCode::Space);
@@ -522,7 +524,6 @@ mod tests {
         assert_eq!(app.world().resource::<IntroModel>().phase, Phase::SkipFade);
         updates(&mut app, 45);
         assert_eq!(app.world().resource::<IntroModel>().phase, Phase::TitleCard);
-        assert!(app.world().resource::<Settings>().chapter1_seen);
     }
 
     #[test]
@@ -533,7 +534,6 @@ mod tests {
             *app.world().resource::<State<AppState>>().get(),
             AppState::InGame
         );
-        assert!(!app.world().resource::<Settings>().chapter1_seen);
     }
 
     #[derive(Resource, Default)]

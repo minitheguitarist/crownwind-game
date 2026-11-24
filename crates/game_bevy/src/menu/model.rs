@@ -300,14 +300,8 @@ mod tests {
 
     #[test]
     fn subtitle_labels() {
-        let on = Settings {
-            subtitles: true,
-            chapter1_seen: false,
-        };
-        let off = Settings {
-            subtitles: false,
-            ..on.clone()
-        };
+        let on = Settings { subtitles: true };
+        let off = Settings { subtitles: false };
         assert_eq!(SettingsItem::Subtitles.label(&on), "Altyazılar: Açık");
         assert_eq!(SettingsItem::Subtitles.label(&off), "Altyazılar: Kapalı");
         assert_eq!(SettingsItem::Back.label(&on), "Geri");
