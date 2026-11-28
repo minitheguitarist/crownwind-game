@@ -26,6 +26,7 @@ pub mod review;
 pub mod saves;
 mod settings;
 mod tiles;
+mod tutorial;
 mod view;
 mod world;
 
@@ -103,9 +104,10 @@ impl Plugin for GamePlugin {
                 check_art_ready,
                 pause::sync_open_with_sim,
                 pause::pause_input,
-                control_keys,
+                control_keys.run_if(tutorial::allows_play),
                 pause_on_focus_loss,
-                simulate,
+                tutorial::update,
+                simulate.run_if(tutorial::allows_play),
                 progress::save_on_chapter_end,
                 progress::show_save_notice,
                 effects::process_events,
@@ -118,7 +120,6 @@ impl Plugin for GamePlugin {
                 effects::wall_slide_dust,
                 effects::animate_effects,
                 background::follow_backdrop,
-                hud::update_guide,
                 hud::update_hud,
             )
                 .chain()

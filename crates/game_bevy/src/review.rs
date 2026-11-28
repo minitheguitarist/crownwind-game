@@ -35,7 +35,6 @@ use bevy::prelude::*;
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use game_core as gc;
 
-use crate::hud::Guide;
 use crate::view::{FollowCam, MainCamera};
 use crate::world::{PlayerRoot, snap};
 use crate::{ArtHandles, GameSim};
@@ -507,12 +506,9 @@ pub fn register_update(app: &mut App) {
 pub fn review_controls(
     keys: Res<ButtonInput<KeyCode>>,
     mut state: ResMut<ReviewState>,
-    mut guide: ResMut<Guide>,
     mut overlays: Query<&mut Visibility, (With<ColliderOverlay>, Without<GridOverlay>)>,
     mut grid: Query<&mut Visibility, (With<GridOverlay>, Without<ColliderOverlay>)>,
 ) {
-    guide.dismissed = true;
-    guide.alpha = 0.0;
     if keys.just_pressed(KeyCode::KeyC) {
         for mut v in &mut overlays {
             *v = if *v == Visibility::Hidden {

@@ -39,7 +39,7 @@ pub fn reset_game_resources(mut commands: Commands) {
     commands.remove_resource::<crate::effects::Toast>();
     commands.remove_resource::<crate::effects::ScreenFlash>();
     commands.remove_resource::<crate::effects::BestTime>();
-    commands.remove_resource::<crate::hud::Guide>();
+    commands.remove_resource::<crate::tutorial::Guide>();
 }
 
 /// Registers world build/teardown (shared by `GamePlugin` and tests).
@@ -53,6 +53,7 @@ pub fn register(app: &mut App) {
                 crate::background::spawn_backdrop,
                 crate::view::spawn_camera,
                 crate::hud::spawn_hud,
+                crate::tutorial::spawn,
                 crate::progress::spawn_save_notice,
             ),
         )
