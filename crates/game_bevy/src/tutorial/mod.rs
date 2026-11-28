@@ -24,8 +24,10 @@ impl Guide {
     }
 }
 
-pub fn allows_play(guide: Res<Guide>) -> bool {
-    !guide.visible
+// Bevy can evaluate this condition while the menu is active, outside the
+// lifetime of the chapter-scoped Guide resource.
+pub fn allows_play(guide: Option<Res<Guide>>) -> bool {
+    guide.is_some_and(|guide| !guide.visible)
 }
 
 #[derive(Component)]
@@ -235,6 +237,21 @@ pub fn update(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn gameplay_condition_is_safe_before_and_after_a_chapter() {
+        let mut app = App::new();
+        app.add_systems(Update, (|| {}).run_if(allows_play));
+        app.update();
+        app.insert_resource(Guide {
+            step: 0,
+            elapsed: 0.,
+            visible: true,
+        });
+        app.update();
+        app.world_mut().remove_resource::<Guide>();
+        app.update();
+    }
+
     #[test]
     fn opening_pages_release_play_before_wall_lesson() {
         let mut g = Guide {
