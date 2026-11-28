@@ -38,3 +38,15 @@ git commit -m "Validate Crownwind animation and level manifests"
 ```
 
 Entegratör yerel commit'i inceledikten sonra entegrasyon dalında çalışma alanının testlerini çalıştırabilir. Oyun yükleyicisi bağlanırken seviye örneğinin sol üst başlangıç ve aşağı doğru artan y ekseni kuralı doğrulanmalı.
+
+## Bölüm I öğreticisi · 29 Kasım 2026
+
+Son Claude sürümü `2eb76da` temel alındı. Uygulama commit’i `eb09569`, dal `codex/chapter-one-tutorial`.
+
+- `crates/game_bevy/src/hud.rs` içindeki sayaç ve sabit kontrol tablosu kaldırıldı.
+- `crates/game_bevy/src/tutorial/mod.rs` hareket, değişken yükseklikte zıplama ve ilk duvara yaklaşınca açılan duvar sıçraması kartlarını yönetir. Enter veya sayısal Enter her basışta bir adım ilerletir. Oyuncu kartı okurken dünya simülasyonu bekler.
+- `crates/game_bevy/src/tutorial/copy.rs` Türkçe ve İngilizce metinleri içerir. Varsayılan Türkçedir. İngilizce için `CROWNWIND_LANGUAGE=en` kullanılabilir. Oyun içinden dil seçimi bu teslimatın dışındadır.
+- `crates/game_bevy/src/lib.rs`, `lifecycle.rs` ve `review.rs` içindeki oyun döngüsü, bölüm geçişleri ve görsel inceleme modu yeni öğreticiye uyarlandı.
+- `cargo fmt --all -- --check`, `git diff --check`, `cargo build --offline --locked -p game_app` ve `cargo clippy --offline --locked --workspace --all-targets -- -D warnings` başarılı.
+- `cargo test --offline --locked --workspace` sonucunda 266 test geçti. Bir tanılama testi varsayılan olarak atlandı. İlk kartın Türkçe görünümü oyun içi ekran görüntüsüyle incelendi. Enter geçişleri ve duvar kartının tetiklenmesi otomatik testte doğrulandı.
+- Oynanabilir derleme bu dalın çalışma klasöründe `target/debug/game_app` olarak hazır. Entegrasyon için bu dalın Bölüm I başlangıcını ve ilk duvar geçişini oynayarak inceleyin.
