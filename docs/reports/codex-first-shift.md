@@ -50,3 +50,11 @@ Son Claude sürümü `2eb76da` temel alındı. Uygulama commit’i `eb09569`, da
 - `cargo fmt --all -- --check`, `git diff --check`, `cargo build --offline --locked -p game_app` ve `cargo clippy --offline --locked --workspace --all-targets -- -D warnings` başarılı.
 - `cargo test --offline --locked --workspace` sonucunda 266 test geçti. Bir tanılama testi varsayılan olarak atlandı. İlk kartın Türkçe görünümü oyun içi ekran görüntüsüyle incelendi. Enter geçişleri ve duvar kartının tetiklenmesi otomatik testte doğrulandı.
 - Oynanabilir derleme bu dalın çalışma klasöründe `target/debug/game_app` olarak hazır. Entegrasyon için bu dalın Bölüm I başlangıcını ve ilk duvar geçişini oynayarak inceleyin.
+
+## FPS sayacı · 29 Kasım 2026
+
+`aa6d2fa` commit’i ana menü ve duraklatma ayarlarına “FPS sayacı” seçeneğini ekler. Normal oturumda tercih kaydedilir. Eski ayar dosyalarında ve ilk açılışta sayaç kapalıdır. Açıldığında oyun penceresinin sağ üstünde, son yarım saniyedeki çizim karelerinin gerçek zamana oranı gösterilir.
+
+Değişen kaynaklar `crates/game_bevy/src/` altında `fps.rs`, `lib.rs`, `menu/model.rs`, `menu/ui.rs`, `pause/mod.rs`, `pause/model.rs` ve `settings.rs`.
+
+`cargo test --offline --locked --workspace` ile 267 test geçti, bir tanılama testi atlandı. `cargo fmt --all -- --check`, `git diff --check`, `cargo clippy --offline --locked --workspace --all-targets -- -D warnings` ve `cargo build --offline --locked -p game_app` başarılı. Oyun içi ekran görüntüsünde sağ üstte “FPS 65” görüldü. Sayaç yaklaşık bir değer gösterir. Entegrasyon için öğretici dalındaki bu commit dahildir.
