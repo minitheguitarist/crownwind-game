@@ -14,6 +14,7 @@ pub mod animation;
 mod background;
 mod debug;
 mod effects;
+mod fps;
 mod hud;
 pub mod intro;
 pub mod lifecycle;
@@ -98,6 +99,8 @@ impl Plugin for GamePlugin {
             // Startup systems in runs that open on the menu.
             ;
         lifecycle::register(app);
+        app.add_systems(Startup, fps::spawn)
+            .add_systems(Update, fps::update);
         app.add_systems(
             Update,
             (

@@ -81,24 +81,25 @@ pub fn pause_input(
         if keys.any_just_pressed([KeyCode::ArrowDown, KeyCode::KeyS]) {
             model.navigate(1);
         }
+        let side_toggle = model.screen == PauseScreen::Settings
+            && crate::menu::model::SettingsItem::ALL[model.settings_selected]
+                != crate::menu::model::SettingsItem::Back
+            && keys.any_just_pressed([
+                KeyCode::ArrowLeft,
+                KeyCode::ArrowRight,
+                KeyCode::KeyA,
+                KeyCode::KeyD,
+            ]);
         if let Some(index) = click.0.take() {
             match model.screen {
                 PauseScreen::Main => model.selected = index,
                 PauseScreen::Settings => model.settings_selected = index,
             }
             events.extend(model.confirm());
-        } else if keys.any_just_pressed([KeyCode::Enter, KeyCode::NumpadEnter, KeyCode::Space]) {
-            events.extend(model.confirm());
-        } else if model.screen == PauseScreen::Settings
-            && model.settings_selected == 0
-            && keys.any_just_pressed([
-                KeyCode::ArrowLeft,
-                KeyCode::ArrowRight,
-                KeyCode::KeyA,
-                KeyCode::KeyD,
-            ])
+        } else if side_toggle
+            || keys.any_just_pressed([KeyCode::Enter, KeyCode::NumpadEnter, KeyCode::Space])
         {
-            events.push(PauseConfirm::ToggleSubtitles);
+            events.extend(model.confirm());
         }
     }
     click.0 = None;
@@ -111,6 +112,10 @@ pub fn pause_input(
                 keys.clear();
             }
             PauseConfirm::Event(PauseEvent::ToMainMenu) => leave.0 = Some(0.0),
+            PauseConfirm::ToggleFpsCounter => {
+                settings.fps_counter = !settings.fps_counter;
+                store.save(&settings);
+            }
             PauseConfirm::ToggleSubtitles => {
                 settings.subtitles = !settings.subtitles;
                 store.save(&settings);

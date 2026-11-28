@@ -485,6 +485,10 @@ fn run_settings_action(
             settings.subtitles = !settings.subtitles;
             store.save(settings);
         }
+        Some(SettingsAction::ToggleFpsCounter) => {
+            settings.fps_counter = !settings.fps_counter;
+            store.save(settings);
+        }
         Some(SettingsAction::Back) => model.close_settings(),
         None => {}
     }
@@ -552,7 +556,7 @@ pub fn menu_keyboard(
             let selected = model.settings_selected;
             if keys.just_pressed(KeyCode::Escape) {
                 model.close_settings();
-            } else if confirm || (side && SettingsItem::ALL[selected] == SettingsItem::Subtitles) {
+            } else if confirm || (side && SettingsItem::ALL[selected] != SettingsItem::Back) {
                 run_settings_action(selected, &mut model, &mut settings, &store);
             }
         }
@@ -818,6 +822,9 @@ mod tests {
         assert!(!subtitles(&app));
         press(&mut app, KeyCode::ArrowRight);
         assert!(subtitles(&app));
+        press(&mut app, KeyCode::ArrowDown);
+        press(&mut app, KeyCode::ArrowRight);
+        assert!(app.world().resource::<Settings>().fps_counter);
         press(&mut app, KeyCode::ArrowDown); // Geri
         press(&mut app, KeyCode::ArrowLeft); // no effect on Geri
         assert!(subtitles(&app));
@@ -835,6 +842,7 @@ mod tests {
         press(&mut app, KeyCode::Space); // opens settings
         press(&mut app, KeyCode::Space); // toggles
         assert!(!subtitles(&app));
+        press(&mut app, KeyCode::ArrowDown);
         press(&mut app, KeyCode::ArrowDown);
         press(&mut app, KeyCode::Space); // Geri
         assert_eq!(

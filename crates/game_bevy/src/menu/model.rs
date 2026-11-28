@@ -113,16 +113,23 @@ pub enum MenuScreen {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SettingsItem {
     Subtitles,
+    FpsCounter,
     Back,
 }
 
 impl SettingsItem {
-    pub const ALL: [SettingsItem; 2] = [SettingsItem::Subtitles, SettingsItem::Back];
+    pub const ALL: [SettingsItem; 3] = [
+        SettingsItem::Subtitles,
+        SettingsItem::FpsCounter,
+        SettingsItem::Back,
+    ];
 
     pub fn label(self, s: &Settings) -> &'static str {
         match (self, s.subtitles) {
             (SettingsItem::Subtitles, true) => "Altyazılar: Açık",
             (SettingsItem::Subtitles, false) => "Altyazılar: Kapalı",
+            (SettingsItem::FpsCounter, _) if s.fps_counter => "FPS sayacı: Açık",
+            (SettingsItem::FpsCounter, _) => "FPS sayacı: Kapalı",
             (SettingsItem::Back, _) => "Geri",
         }
     }
@@ -132,6 +139,7 @@ impl SettingsItem {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SettingsAction {
     ToggleSubtitles,
+    ToggleFpsCounter,
     Back,
 }
 
@@ -261,6 +269,7 @@ impl MenuModel {
     pub fn settings_activate(&self, index: usize) -> Option<SettingsAction> {
         Some(match SettingsItem::ALL.get(index)? {
             SettingsItem::Subtitles => SettingsAction::ToggleSubtitles,
+            SettingsItem::FpsCounter => SettingsAction::ToggleFpsCounter,
             SettingsItem::Back => SettingsAction::Back,
         })
     }
@@ -406,12 +415,17 @@ mod tests {
         m.settings_navigate(1);
         assert_eq!(
             m.settings_activate(m.settings_selected),
+            Some(SettingsAction::ToggleFpsCounter)
+        );
+        m.settings_navigate(1);
+        assert_eq!(
+            m.settings_activate(m.settings_selected),
             Some(SettingsAction::Back)
         );
         m.settings_navigate(1);
         assert_eq!(m.settings_selected, 0);
         m.settings_navigate(-1);
-        assert_eq!(m.settings_selected, 1);
+        assert_eq!(m.settings_selected, 2);
         assert_eq!(m.settings_activate(9), None);
         m.close_settings();
         assert_eq!((m.screen, m.selected), (MenuScreen::Main, 2));
@@ -546,8 +560,11 @@ mod tests {
 
     #[test]
     fn subtitle_labels() {
-        let on = Settings { subtitles: true };
-        let off = Settings { subtitles: false };
+        let on = Settings::default();
+        let off = Settings {
+            subtitles: false,
+            ..Settings::default()
+        };
         assert_eq!(SettingsItem::Subtitles.label(&on), "Altyazılar: Açık");
         assert_eq!(SettingsItem::Subtitles.label(&off), "Altyazılar: Kapalı");
         assert_eq!(SettingsItem::Back.label(&on), "Geri");

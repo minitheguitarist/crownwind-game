@@ -51,6 +51,7 @@ pub enum PauseEvent {
 pub enum PauseConfirm {
     Event(PauseEvent),
     ToggleSubtitles,
+    ToggleFpsCounter,
 }
 
 #[derive(bevy::prelude::Resource, Debug, Clone, Default)]
@@ -138,6 +139,7 @@ impl PauseModel {
             },
             PauseScreen::Settings => match SettingsItem::ALL[self.settings_selected] {
                 SettingsItem::Subtitles => Some(PauseConfirm::ToggleSubtitles),
+                SettingsItem::FpsCounter => Some(PauseConfirm::ToggleFpsCounter),
                 SettingsItem::Back => {
                     self.screen = PauseScreen::Main;
                     None
@@ -218,6 +220,8 @@ mod tests {
         m.navigate(1);
         m.confirm();
         assert_eq!(m.confirm(), Some(PauseConfirm::ToggleSubtitles));
+        m.navigate(1);
+        assert_eq!(m.confirm(), Some(PauseConfirm::ToggleFpsCounter));
         m.navigate(1);
         assert_eq!(m.confirm(), None);
         assert_eq!(m.screen, PauseScreen::Main);
