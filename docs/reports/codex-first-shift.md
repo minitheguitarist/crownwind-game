@@ -74,3 +74,7 @@ Commit `73d4bd9`. Değişiklikler `crates/game_bevy/src/{world,view,animation,hu
 ## Konuşma barı taslakları · 30 Kasım 2026
 
 `assets/previews/dialogue-concepts/` altında üç PNG ve üç hareketli GIF taslağı, iki portre ve iki kare şeridi hazırlandı. İlk iki kullanıcı referansının sağdaki portreleri ve Crownwind'in ilk sinematik sahnesi kullanıldı. PixelLab üretimleri prens için `adbc507b-da19-44ee-b5c2-5ce23625413e`, prenses için `d0cfe593-6ee4-44ff-9fe4-d0bedcf77639`. Her biri 144×116 boyutunda bir giriş ve dört üretilen kare içeriyor. Üç GIF için ImageMagick identify beş kare doğruladı. Bunlar örnek replik içeren tasarım önizlemeleridir. Oyuna bağlama adımı kullanıcı seçimini bekliyor.
+
+## Parkur üzerinde konuşma barları
+
+İkinci kontrol noktasında oyun içi görüntü alındı. Pencerenin boş kenarları kırpıldı ve üç animasyonlu yerleşim assets/previews/dialogue-concepts/parkur/ içine kaydedildi. Üç GIF'in ilk kareleri birlikte görsel olarak kontrol edildi. Oyun kodu değişmedi. Entegrasyon, yerleşim seçimine bağlıdır.
