@@ -64,3 +64,9 @@ Değişen kaynaklar `crates/game_bevy/src/` altında `fps.rs`, `lib.rs`, `menu/m
 `bb34925` ile `crates/game_bevy/src/tutorial/mod.rs` içindeki oynanış koşulu, bölüme özel Guide kaynağının ana menüde bulunmamasını ele alır. Bölüm giriş ve çıkışlarında aynı hatayı yakalayan regresyon testi eklendi.
 
 `cargo test --offline --locked --workspace` ile 268 test geçti, bir tanılama testi atlandı. `cargo fmt --all -- --check`, `git diff --check`, `cargo build --offline --locked -p game_app` ve `cargo clippy --offline --locked --workspace --all-targets -- -D warnings` başarılı. Normal masaüstü açılışı ve ayrı bir menü ekran görüntüsü doğrulandı. Düzeltme yerel öğretici dalına kaydedildi; entegrasyonda bu commit de alınmalı.
+
+## Bölüm I kapanışı · 30 Kasım 2026
+
+Commit `73d4bd9`. Değişiklikler `crates/game_bevy/src/{world,view,animation,hud,effects}.rs` içinde. Kamera son konumunda kalır, prens sağa yürüyüp kadrajdan çıkar ve ardından Türkçe bölüm kartı görünür. Hedefteki prenses ve süre paneli kaldırıldı. Yürüyüş sunum katmanındadır; kayıt mevcut hedef olayında yapılır.
+
+`cargo build --offline -p game_app`, `cargo test --offline --workspace` (266 geçti, bir tanılama testi atlandı), `cargo fmt --all -- --check`, `git diff --check` ve `cargo clippy --offline --workspace --all-targets -- -D warnings` başarılı. Otomatik oynanış sonunda oyun içi görüntüde boş çıkış platosu ve Türkçe kart doğrulandı. Entegrasyonda öğretici dalının bu commit'i de alınmalı.
