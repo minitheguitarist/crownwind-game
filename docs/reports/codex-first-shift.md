@@ -78,3 +78,7 @@ Commit `73d4bd9`. Değişiklikler `crates/game_bevy/src/{world,view,animation,hu
 ## Parkur üzerinde konuşma barları
 
 İkinci kontrol noktasında oyun içi görüntü alındı. Pencerenin boş kenarları kırpıldı ve üç animasyonlu yerleşim assets/previews/dialogue-concepts/parkur/ içine kaydedildi. Üç GIF'in ilk kareleri birlikte görsel olarak kontrol edildi. Oyun kodu değişmedi. Entegrasyon, yerleşim seçimine bağlıdır.
+
+## Beş konuşma senaryosu · 30 Kasım 2026
+
+assets/previews/dialogue-concepts/sahneler/ altında beş animasyonlu taslak hazırlandı. GIF kare sayıları Pillow ile 34, 34, 68, 102 ve 136 olarak kontrol edildi. Prens ve prenses mevcut animasyonları, izci ve fenerci özgün geçici çizimleri kullanır. Hareket ve giriş-çıkış zamanlaması önizleme için canlandırılmıştır. Oyuna entegrasyon kullanıcı onayını bekler.
