@@ -251,14 +251,19 @@ pub fn animate_prince(
             land_secs,
         );
         let rate = playback_rate(next, p.velocity.x, sim.0.config.max_run_speed);
-        prince.animator.update(next, dt * rate);
+        let exiting = sim.0.phase == game_core::Phase::Completed;
+        if exiting {
+            prince.animator.update(AnimState::Run, dt * 0.65);
+        } else {
+            prince.animator.update(next, dt * rate);
+        }
         let index = prince.animator.frame(m);
         if let Some(atlas) = sprite.texture_atlas.as_mut()
             && atlas.index != index
         {
             atlas.index = index;
         }
-        let flip = p.facing < 0;
+        let flip = !exiting && p.facing < 0;
         if sprite.flip_x != flip {
             sprite.flip_x = flip;
         }

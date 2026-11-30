@@ -1,12 +1,14 @@
 //! Loading, transient effects and chapter completion HUD.
+use crate::menu::{
+    font_data::{SANS_SMALL, SERIF},
+    ui::bitmap_image,
+};
 use bevy::prelude::*;
-use game_core as gc;
 
 use crate::GameSim;
 use crate::effects::{BestTime, FLASH_DURATION, ScreenFlash, Toast};
 use crate::readiness::SceneReady;
 
-const TEXT: Color = Color::srgb(0.95, 0.93, 0.88);
 const DIM: Color = Color::srgb(0.80, 0.82, 0.86);
 const ACCENT: Color = Color::srgb_u8(0xD8, 0xAC, 0x66);
 const GOOD: Color = Color::srgb_u8(0xF2, 0xC8, 0xA0);
@@ -17,8 +19,7 @@ pub struct ToastText;
 pub struct FlashOverlay;
 #[derive(Component)]
 pub struct VictoryPanel;
-#[derive(Component)]
-pub struct VictoryText;
+
 #[derive(Component)]
 pub struct LoadingPanel;
 fn label(text: impl Into<String>, size: f32, color: Color) -> impl Bundle {
@@ -54,11 +55,8 @@ fn panel_box() -> Node {
     }
 }
 
-/// Victory panel hint. HUD labels use Bevy's default font, which only has
-/// ASCII glyphs (like the rest of this English HUD).
-pub const VICTORY_HINT: &str = "R  Play again      Esc  Menu";
-
-pub fn spawn_hud(mut commands: Commands) {
+pub fn spawn_hud(mut commands: Commands, mut images: ResMut<Assets<Image>>) {
+    commands.insert_resource(crate::world::ExitWalk::default());
     commands.insert_resource(Toast::default());
     commands.insert_resource(ScreenFlash::default());
     commands.insert_resource(BestTime::default());
@@ -97,15 +95,31 @@ pub fn spawn_hud(mut commands: Commands) {
         .spawn((
             DespawnOnExit(crate::AppState::InGame),
             VictoryPanel,
-            full_screen(AlignItems::FlexStart, UiRect::top(Val::Px(110.0))),
+            full_screen(AlignItems::Center, UiRect::ZERO),
+            BackgroundColor(Color::srgba(0.045, 0.04, 0.075, 0.85)),
             Visibility::Hidden,
         ))
         .with_children(|p| {
             p.spawn((panel_box(), BackgroundColor(PANEL)))
                 .with_children(|b| {
-                    b.spawn(label("Course complete!", 28.0, ACCENT));
-                    b.spawn((VictoryText, label("", 18.0, TEXT)));
-                    b.spawn(label(VICTORY_HINT, 15.0, DIM));
+                    for (font, words, scale, tint) in [
+                        (&SANS_SMALL, "WINDWOOD", 1.2, ACCENT),
+                        (&SERIF, "Bölüm I tamamlandı", 2.0, Color::WHITE),
+                        (&SANS_SMALL, "R   Yeniden oyna      Esc   Menü", 1.0, DIM),
+                    ] {
+                        let bmp = font.render(words);
+                        b.spawn((
+                            ImageNode {
+                                color: tint,
+                                ..ImageNode::new(images.add(bitmap_image(&bmp)))
+                            },
+                            Node {
+                                width: Val::Px(bmp.width as f32 * scale),
+                                height: Val::Px(bmp.height as f32 * scale),
+                                ..default()
+                            },
+                        ));
+                    }
                 });
         });
 
@@ -119,14 +133,6 @@ pub fn spawn_hud(mut commands: Commands) {
         .with_children(|p| {
             p.spawn(label("Loading Windwood...", 18.0, DIM));
         });
-}
-
-pub fn format_time(seconds: f32) -> String {
-    let total_cs = (seconds.max(0.0) * 100.0).round() as u32;
-    let m = total_cs / 6000;
-    let s = (total_cs / 100) % 60;
-    let cs = total_cs % 100;
-    format!("{m}:{s:02}.{cs:02}")
 }
 
 fn set_text(text: &mut Text, value: String) {
@@ -146,16 +152,6 @@ fn set_vis(vis: &mut Visibility, show: bool) {
     }
 }
 
-type Others<'w, 's> = (
-    Query<
-        'w,
-        's,
-        (&'static mut Text, &'static mut TextColor),
-        (With<ToastText>, Without<VictoryText>),
-    >,
-    Query<'w, 's, &'static mut Text, (With<VictoryText>, Without<ToastText>)>,
-);
-
 type Panels<'w, 's> = Query<
     'w,
     's,
@@ -173,13 +169,12 @@ pub fn update_hud(
     scene: Res<SceneReady>,
     toast: Res<Toast>,
     flash: Res<ScreenFlash>,
-    best: Res<BestTime>,
-    mut others: ParamSet<Others>,
+    exit: Res<crate::world::ExitWalk>,
+    mut texts: Query<(&mut Text, &mut TextColor), With<ToastText>>,
     mut panels: Panels,
     mut overlay: Query<&mut BackgroundColor, With<FlashOverlay>>,
 ) {
-    let s = &sim.0;
-    if let Ok((mut text, mut color)) = others.p0().single_mut() {
+    if let Ok((mut text, mut color)) = texts.single_mut() {
         let want = if toast.remaining > 0.0 {
             toast.text.clone()
         } else {
@@ -188,52 +183,14 @@ pub fn update_hud(
         set_text(&mut text, want);
         color.0.set_alpha((toast.remaining / 0.5).clamp(0.0, 1.0));
     }
-    if let Ok(mut text) = others.p1().single_mut() {
-        let best = best.0.map_or_else(|| "-".to_string(), format_time);
-        set_text(
-            &mut text,
-            format!(
-                "Time {}    Best {}    Deaths {}",
-                format_time(s.elapsed),
-                best,
-                s.deaths
-            ),
-        );
-    }
-
     let ready = scene.is_ready();
     for (mut vis, victory, loading) in &mut panels {
-        let show = (victory && s.phase == gc::Phase::Completed) || (loading && !ready);
+        let show = (victory && exit.finished && !sim.0.is_paused()) || (loading && !ready);
         set_vis(&mut vis, show);
     }
 
     if let Ok(mut bg) = overlay.single_mut() {
         let a = 0.45 * (flash.remaining / FLASH_DURATION).clamp(0.0, 1.0);
         bg.0 = Color::srgba(0.60, 0.16, 0.24, a);
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn time_format() {
-        assert_eq!(format_time(0.0), "0:00.00");
-        assert_eq!(format_time(61.234), "1:01.23");
-        assert_eq!(format_time(9.999), "0:10.00");
-        assert_eq!(format_time(76.55), "1:16.55");
-    }
-}
-
-#[cfg(test)]
-mod font_tests {
-    use super::*;
-
-    #[test]
-    fn default_font_labels_are_ascii() {
-        for t in [VICTORY_HINT, "Course complete!", "Loading Windwood..."] {
-            assert!(t.is_ascii(), "{t:?} needs glyphs the HUD font lacks");
-        }
     }
 }

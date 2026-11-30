@@ -10,7 +10,6 @@ use crate::world::snap;
 const DEATH_COLOR: Color = Color::srgb(0.95, 0.30, 0.30);
 const RESPAWN_COLOR: Color = Color::srgb(0.85, 0.90, 1.0);
 const CHECKPOINT_COLOR: Color = Color::srgb_u8(0xD8, 0xAC, 0x66);
-const GOAL_COLOR: Color = Color::srgb(1.0, 0.85, 0.30);
 const DUST_COLOR: Color = Color::srgb(0.75, 0.75, 0.80);
 
 #[derive(Component)]
@@ -132,24 +131,9 @@ pub fn process_events(
             gc::GameEvent::LevelCompleted => {
                 let t = sim.0.elapsed;
                 if best.0.is_none_or(|b| t < b) {
-                    if best.0.is_some() {
-                        toast.text = "New best time!".into();
-                        toast.remaining = TOAST_DURATION * 1.5;
-                    }
                     best.0 = Some(t);
                 }
-                let g = sim.0.level.goal.center();
-                for k in 0..3 {
-                    burst(
-                        &mut commands,
-                        Vec2::new(g.x, g.y),
-                        GOAL_COLOR,
-                        16,
-                        130.0 + 30.0 * k as f32,
-                        seed ^ (0x5555 + k),
-                        80.0,
-                    );
-                }
+                toast.remaining = 0.;
             }
             gc::GameEvent::LevelRestarted => {
                 toast.text = "Level restarted".into();

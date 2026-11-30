@@ -167,6 +167,9 @@ pub fn follow_camera(
     mut cam: ResMut<FollowCam>,
     mut camera: Query<&mut Transform, With<MainCamera>>,
 ) {
+    if sim.0.phase == gc::Phase::Completed {
+        return;
+    }
     let bounds = camera_bounds(&sim.0.level);
     let rules = cam.rules;
     let dt = if sim.0.is_paused() {

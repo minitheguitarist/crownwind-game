@@ -8,11 +8,8 @@
 use bevy::prelude::*;
 use game_core as gc;
 
-use crate::animation::{PrinceManifest, PrinceSprite, PrincessSprite};
-use crate::manifest::{
-    AnimationManifest, HERO_ATLAS_COLUMNS, HERO_ATLAS_PATH, PRINCESS_ATLAS_COLUMNS,
-    PRINCESS_ATLAS_PATH,
-};
+use crate::animation::{PrinceManifest, PrinceSprite};
+use crate::manifest::{HERO_ATLAS_COLUMNS, HERO_ATLAS_PATH};
 use crate::tiles::{self, Layer, TILE, TILE_COLUMNS, TILES_PATH};
 use crate::{ArtHandles, GameSim};
 
@@ -25,10 +22,6 @@ const POLE_CAP: Color = Color::srgb_u8(0xD8, 0xAC, 0x66);
 pub const FLAG_IDLE: Color = Color::srgb_u8(0x68, 0x86, 0x9B);
 pub const FLAG_ACTIVE: Color = Color::srgb_u8(0xD8, 0xAC, 0x66);
 
-/// The princess stands just behind the prince's layer.
-const Z_PRINCESS: f32 = 1.5;
-/// How far past the goal trigger's centre the princess stands (units).
-const PRINCESS_GOAL_OFFSET_X: f32 = 14.0;
 const Z_TERRAIN: f32 = 0.0;
 const Z_ROOT: f32 = 0.1;
 const Z_PLANT: f32 = 0.2;
@@ -82,9 +75,19 @@ pub fn spawn_level(
         None,
         None,
     ));
-    let placements = tiles::terrain(level)
+    // The collision boundary remains intact. Dress its visible face as the
+    // continuation of the exit plateau for the scripted walk out of frame.
+    let mut scenery = level.clone();
+    if level.name == "tutorial" {
+        for solid in &mut scenery.solids {
+            if solid.left() >= level.goal.right() && solid.top() > level.goal.y {
+                solid.h = level.goal.y - solid.y;
+            }
+        }
+    }
+    let placements = tiles::terrain(&scenery)
         .into_iter()
-        .chain(tiles::decorations(level))
+        .chain(tiles::decorations(&scenery))
         .chain(tiles::thorns(level));
     for p in placements {
         let z = match (p.layer, p.index) {
@@ -137,48 +140,6 @@ pub fn spawn_level(
             Transform::from_xyz(base - 7.0, floor + 31.0, Z_CHECKPOINT + 0.01),
         ));
     }
-
-    // --- Princess at the goal -------------------------------------------------
-    // The finish is the princess herself: she stands on the goal's floor
-    // line just past the trigger (so the arriving prince stops beside her
-    // rather than inside her), facing back toward him.
-    let g = level.goal;
-    let pm = AnimationManifest::princess();
-    let princess_image: Handle<Image> = assets.load(PRINCESS_ATLAS_PATH);
-    art.0.push(princess_image.clone().untyped());
-    let princess_layout = layouts.add(TextureAtlasLayout::from_grid(
-        UVec2::new(pm.frame_width, pm.frame_height),
-        PRINCESS_ATLAS_COLUMNS,
-        1,
-        None,
-        None,
-    ));
-    let feet = snap(Vec2::new(g.x + g.w * 0.5 + PRINCESS_GOAL_OFFSET_X, g.y));
-    let offset = crate::animation::sprite_offset_units(&pm);
-    let idle_first = pm.clip("idle").map_or(0, |c| c.frames[0]);
-    commands
-        .spawn((
-            DespawnOnExit(crate::AppState::InGame),
-            Transform::from_xyz(feet.x, feet.y, Z_PRINCESS),
-            Visibility::default(),
-        ))
-        .with_children(|p| {
-            p.spawn((
-                PrincessSprite::default(),
-                Sprite {
-                    custom_size: Some(crate::animation::frame_size_units(&pm)),
-                    flip_x: true,
-                    ..Sprite::from_atlas_image(
-                        princess_image,
-                        TextureAtlas {
-                            layout: princess_layout,
-                            index: idle_first,
-                        },
-                    )
-                },
-                Transform::from_translation(Vec2::new(-offset.x, offset.y).extend(0.0)),
-            ));
-        });
 
     // --- Prince ----------------------------------------------------------------
     // The root sits at the simulation's feet point; the atlas sprite is a
@@ -233,14 +194,32 @@ pub fn render_x(player_x: f32, camera_x: f32) -> f32 {
     snap_scalar(camera_x) + snap_scalar(player_x - camera_x)
 }
 
+#[derive(Resource, Default)]
+pub struct ExitWalk {
+    pub finished: bool,
+}
+
 pub fn sync_player(
     sim: Res<GameSim>,
     cam: Res<crate::view::FollowCam>,
+    time: Res<Time>,
+    mut exit: ResMut<ExitWalk>,
     mut root: Query<(&mut Transform, &mut Visibility), With<PlayerRoot>>,
 ) {
     let p = sim.0.interpolated_position();
     let pos = Vec2::new(render_x(p.x, cam.center.x), snap_scalar(p.y));
     if let Ok((mut t, mut vis)) = root.single_mut() {
+        if sim.0.phase == gc::Phase::Completed {
+            if !sim.0.is_paused() && !exit.finished {
+                t.translation.x += 65.0 * time.delta_secs();
+                t.translation.y =
+                    (t.translation.y - 140.0 * time.delta_secs()).max(sim.0.level.goal.y);
+                exit.finished = t.translation.x
+                    >= cam.center.x + crate::VIEW_WIDTH * 0.5 + crate::CHARACTER_CELL_UNITS.1;
+            }
+            return;
+        }
+        exit.finished = false;
         t.translation.x = pos.x;
         t.translation.y = pos.y;
         let want = if sim.0.death_progress().is_some() {
