@@ -1,0 +1,10 @@
+[workspace]
+
+[package]
+name = "crownwind_art_review"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+bevy = "=0.20.1"
