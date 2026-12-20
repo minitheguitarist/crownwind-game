@@ -38,6 +38,7 @@ pub enum AppState {
     MainMenu,
     /// Chapter I story (first time only) and title card.
     Intro,
+    ChapterChange,
     InGame,
 }
 
@@ -252,6 +253,7 @@ pub fn request_start(transition: &mut MenuTransition) {
 }
 
 fn run_transition(
+    active: Res<crate::saves::ActiveSlot>,
     time: Res<Time<Real>>,
     ready: Res<MenuReady>,
     mut transition: ResMut<MenuTransition>,
@@ -278,7 +280,11 @@ fn run_transition(
         bg.0 = Color::srgba(0.0, 0.0, 0.0, a);
     }
     if transition.elapsed >= FADE_OUT {
-        next.set(AppState::Intro);
+        next.set(if active.chapter == 2 {
+            AppState::InGame
+        } else {
+            AppState::Intro
+        });
     }
 }
 

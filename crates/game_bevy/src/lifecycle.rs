@@ -10,10 +10,25 @@ use crate::readiness::SceneReady;
 use crate::saves::ActiveSlot;
 use crate::{AppState, ArtHandles, ArtReady, GameSim};
 
-/// Level that starts `chapter` (only Chapter I exists: the tutorial).
+/// Chapter II opens on a walkable Ashbrook valley.
 pub fn level_for_chapter(chapter: u32) -> gc::Level {
-    let _ = chapter;
-    gc::tutorial_level()
+    if chapter != 2 {
+        return gc::tutorial_level();
+    }
+    gc::Level {
+        name: "chapter_ii",
+        solids: vec![
+            gc::Rect::new(0., -128., 2240., 160.),
+            gc::Rect::new(-16., -128., 16., 400.),
+            gc::Rect::new(2240., -128., 16., 400.),
+        ],
+        hazards: vec![],
+        checkpoints: vec![],
+        spawn: gc::Vec2::new(64., 32.),
+        kill_y: -160.,
+        // No exit until the chapter's route is designed.
+        goal: gc::Rect::new(2300., 32., 16., 32.),
+    }
 }
 
 /// Fresh simulation for this entry (review mode keeps its review level).
@@ -50,6 +65,7 @@ pub fn register(app: &mut App) {
             build_sim,
             (
                 crate::world::spawn_level,
+                crate::ashbrook::spawn_exterior,
                 crate::background::spawn_backdrop,
                 crate::view::spawn_camera,
                 crate::hud::spawn_hud,

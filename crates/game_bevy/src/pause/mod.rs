@@ -70,7 +70,11 @@ pub fn pause_input(
     store: Res<SettingsStore>,
     mut click: ResMut<PauseClick>,
     mut leave: ResMut<LeaveFade>,
+    exit: Option<Res<crate::world::ExitWalk>>,
 ) {
+    if exit.is_some_and(|e| e.finished) && !sim.0.is_paused() {
+        return;
+    }
     let mut events = Vec::new();
     if keys.just_pressed(KeyCode::Escape) {
         events.extend(model.press_escape(sim.0.phase).map(PauseConfirm::Event));
@@ -179,7 +183,6 @@ mod tests {
                 (
                     sync_open_with_sim,
                     pause_input,
-                    crate::control_keys,
                     |keys: Res<ButtonInput<KeyCode>>, mut saw: ResMut<SawSpace>| {
                         saw.0 = Some(keys.just_pressed(KeyCode::Space));
                     },

@@ -1,5 +1,6 @@
 //! Chapter I demonstrations use a UI sprite independent of the simulated prince.
 mod copy;
+pub(crate) mod opening;
 use crate::{
     AppState, GameSim,
     animation::PrinceManifest,
@@ -73,12 +74,13 @@ pub fn spawn(
     commands.insert_resource(Guide {
         step: if bypass { 3 } else { 0 },
         elapsed: 0.,
-        visible: !bypass,
+        visible: false,
     });
     if bypass {
         return;
     }
     let words = copy::localized(&std::env::var("CROWNWIND_LANGUAGE").unwrap_or_default());
+    opening::spawn(&mut commands, &server, &mut images, &mut layouts, &words);
     let layout = layouts.add(TextureAtlasLayout::from_grid(
         UVec2::splat(96),
         manifest::HERO_ATLAS_COLUMNS,

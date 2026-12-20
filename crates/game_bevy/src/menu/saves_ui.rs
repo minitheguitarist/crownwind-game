@@ -32,7 +32,7 @@ pub fn play_slot(
     transition: &mut MenuTransition,
 ) {
     let chapter = match &slots.0[slot - 1] {
-        SlotState::Used(d) => d.chapter,
+        SlotState::Used(d) => d.resume_chapter(),
         _ => 1,
     };
     if is_new && !store.write(slot, &new_game(now_secs())) {

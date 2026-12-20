@@ -22,7 +22,7 @@ use crate::settings::{may_persist, settings_path_from};
 
 pub const SLOTS: usize = 3;
 /// Highest chapter that exists; finishing it replays it.
-pub const LAST_CHAPTER: u32 = 1;
+pub const LAST_CHAPTER: u32 = 2;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SaveData {
@@ -101,10 +101,21 @@ pub fn relative_age(now: u64, then: u64) -> String {
     }
 }
 
+impl SaveData {
+    pub fn resume_chapter(&self) -> u32 {
+        if self.completed >= 1 {
+            2
+        } else {
+            self.chapter.min(LAST_CHAPTER)
+        }
+    }
+}
 pub fn chapter_label(chapter: u32) -> &'static str {
-    // Only Chapter I exists; later chapters add their labels here.
-    let _ = chapter;
-    "Chapter I · Windwood Forest"
+    if chapter == 2 {
+        "Bölüm II"
+    } else {
+        "Chapter I · Windwood Forest"
+    }
 }
 
 pub fn saves_dir_from(get: impl Fn(&str) -> Option<String>, windows: bool) -> Option<PathBuf> {
@@ -295,7 +306,7 @@ mod tests {
         assert_eq!(
             d,
             SaveData {
-                chapter: 1,
+                chapter: 2,
                 completed: 1,
                 saved_at: 9
             }

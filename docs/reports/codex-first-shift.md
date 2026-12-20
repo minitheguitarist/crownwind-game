@@ -82,3 +82,80 @@ Commit `73d4bd9`. Değişiklikler `crates/game_bevy/src/{world,view,animation,hu
 ## Beş konuşma senaryosu · 30 Kasım 2026
 
 assets/previews/dialogue-concepts/sahneler/ altında beş animasyonlu taslak hazırlandı. GIF kare sayıları Pillow ile 34, 34, 68, 102 ve 136 olarak kontrol edildi. Prens ve prenses mevcut animasyonları, izci ve fenerci özgün geçici çizimleri kullanır. Hareket ve giriş-çıkış zamanlaması önizleme için canlandırılmıştır. Oyuna entegrasyon kullanıcı onayını bekler.
+
+## Prensin açılış konuşması · 30 Kasım 2026
+
+Bölüm I başlangıcında dört zamanlanmış replik ve ardından ilk öğretici kartı. Hareket serbest, duraklama sırasında replik süresi korunuyor. Kaynaklar crates/game_bevy/src/lib.rs, tutorial/{mod,opening,copy}.rs (game_bevy/src altında) ve assets/dialogue/prince-speaking.png. İlk replik oyunda görsel olarak, dört replikten ilk derse geçiş otomatik testte doğrulandı. cargo build --offline --locked -p game_app, cargo test -j 1 --offline --locked --workspace (267 geçti, bir tanılama testi atlandı), cargo clippy --offline --locked --workspace --all-targets -- -D warnings başarılı. Otomatik onay incelemesi game_bevy sahipliği nedeniyle commit'i reddetti. Değişiklikler yerel çalışma kopyasında hazır.
+
+## Bölüm II geçişi · 2 Aralık 2026
+
+Prens çıktıktan sonra dolan üç saniyelik çizgi, Esc ile ana menüye dönüş ve süre sonunda oynanabilir geçici Bölüm II başlangıcı eklendi. Eski tamamlanmış kayıtlar buradan devam eder. R ile yeniden başlatma kaldırıldı. Önceki sohbet barı ve portre büyütmesi de aynı yerel derlemede bulunur.
+
+Değişen geçiş kaynakları crates/game_bevy/src altında hud.rs, lib.rs, lifecycle.rs, saves.rs, progress.rs, pause/mod.rs ve menu/{mod,model,saves_ui}.rs. cargo build --offline --locked -p game_app, cargo test --offline --locked -j1 --workspace (269 geçti, bir tanılama testi atlandı), cargo clippy --offline --locked --workspace --all-targets -- -D warnings başarılı. Otomatik oynanışta ilk parkur tamamlandı ve ikinci sahnenin yüklendiği gözlendi. Üçüncü saniyede Esc önceliği ayrıca test edildi. Bölüm II mekanikleri sonraki işe bırakıldı. Önceki game_bevy commit işlemi sahiplik nedeniyle reddedildiğinden çalışma klasöründe commit edilmeden teslim edildi.
+
+## Ashbrook Phase 1 · ilk dış mekân çalışması
+
+Bevy 0.20.1 ve mevcut Bölüm I → II geçişi kullanıldı. lifecycle.rs, ashbrook.rs, background.rs, hud.rs ve lib.rs, Bölüm II'nin geçici açıklığını 2240 birimlik yürüyüş güzergâhına dönüştürüyor. Mevcut iki arka plan katmanı Bölüm II'de akşam renkleriyle çiziliyor. PixelLab dış görünüşleri assets/environment/ashbrook/ altında: cottage.png (21fe43e2-eb35-4b6d-b003-0043119d257a), forge.png (ef84f0d9-19b4-4d71-af61-623aeeaa6bb3), inn.png (93e43d1d-3415-484f-9962-2422cba0746d). PNG'ler araç çıktısında görsel olarak incelendi. Altı NPC ve her biri için iki yanıt content/dialogue/ashbrook.tr.tsv dosyasında.
+
+cargo test --offline --locked -p game_core: 97 geçti, bir tanılama testi atlandı. cargo check --offline --locked -p game_app, cargo fmt --all -- --check ve git diff --check başarılı. Oyun içi yeni ekran görüntüsü, tam çalışma alanı testleri ve performans ölçümü bu aşamada doğrulanmadı.
+
+M2.1 denetimi ve M2.2 dış ortamının ilk kısmı hazır. Kuyu ve oduncu alanı, kapılar ve iç mekânlar, NPC sprite ve davranışları, diyalog verisinin arayüze bağlanması ve han konaklaması bekliyor. Çalışma kopyasında önceki commit edilmemiş değişiklikler de var. Bu kesit için commit oluşturulmadı.
+
+## Külpınar kapıları, sakinleri ve han
+
+- ashbrook.rs dış yapılara kuyu ve kulübeyi ekliyor. İki ev, demirci, kulübe ve han kapıları aynı kararmalı geçişi kullanıyor. Çıkışta dış harita ve kapı konumu geri yükleniyor. view.rs iç mekân kamerasını sabit oda sınırlarına sıkıştırıyor.
+- ashbrook/dialogue.rs, content/dialogue/ashbrook.tr.tsv içinden altı NPC ve iki soru yüklüyor. E, yön tuşları, Enter, 1/2, fare ve Escape bağlandı. Hancı ikinci sorusunun ardından konaklama teklif ediyor. Dinlenme bilgisi bölüm oturumunda tutuluyor.
+- PixelLab çizimleri assets/environment/ashbrook/ altında. Kulübe 74637980-ec23-4588-b744-97435df01b5f, ev içi 48bdd272-33c6-4993-8176-91266ce797c6, demirci içi 1f8bd0e1-a823-4320-a366-ca1867a2118d, han içi 6573e758-f5a3-4f9d-859d-d1637e8d47cd, kulübe içi 1eb17847-1bba-49ea-95d0-5faabe764800, kuyu c40205f5-a7dc-43aa-bf49-560312a0c832, NPC sayfası 833105ba-c1a2-48db-b5ee-901492e939aa.
+- Kayıttan Külpınar'a giriş ve muhafızın görünümü gerçek oyun penceresinde doğrulandı. Görüntü /tmp/ashbrook-gareth.png. Kapı dönüşü ve altı NPC'nin soru verileri için testler eklendi.
+- NPC kare animasyonları, kalıcı konaklama durumu, kapsamlı kapı/diyalog görsel kontrolleri ve ayrı performans karşılaştırması açık. İki ev tek iç mekân çizimini paylaşıyor. Değişiklikler yerel çalışma kopyasında.
+- Son doğrulama: cargo test --offline --locked -j1 --workspace 271 geçti, sıfır başarısız, bir mevcut tanılama testi atlandı. cargo build --offline --locked -p game_app ve cargo clippy --offline --locked -p game_bevy --all-targets -- -D warnings başarılı. Biçim ve diff doğrulaması geçti. Uygulama commit'i oluşturulmadı.
+
+## Külpınar diyalog ve ölçek düzeltmesi
+
+- crates/game_bevy/src/dialogue_style.rs ve tutorial/opening.rs mevcut prens barının çerçeve, renk ve madalyon düzenini NPC konuşmalarıyla paylaşır. ashbrook/dialogue.rs soru seçimini açık barın içine alır. Seçilen soru solda prensin animasyonlu portresiyle, yanıt sağda NPC portresiyle görünür. Altı yeni madalyon assets/environment/ashbrook/ içinde mevcut PixelLab karakter çizimlerinden kırpıldı.
+- ashbrook.rs dış yapılarda temel ve kapı eşiklerini zeminle hizalar. İç çizimler kendi en-boy oranında küçültülür ve her görselin taban satırı yürüyüş çizgisine sabitlenir. view.rs oda kamerasını sabitler. lib.rs oda içinde hareketi yürüme temposunda tutar.
+- Gerçek oyun görüntülerinde muhafızın soru seçenekleri (/tmp/ashbrook-fix-qa/real-question.png), prensin seçilen sorusu (/tmp/ashbrook-fix-qa/final-question.png) ve ev içindeki hareket (/tmp/ashbrook-fix-qa/final-house.png) görüldü. Görsel testte gerçek giriş sistemine geçici E, 1 ve D girdileri verildi. Son derleme bu test sürücüsü çıkarılarak alınır. Fare akışı ve dört modelin tüm iç mekânları ayrı ayrı görsel olarak incelenmedi.
+- Önceki yerel Phase 1 değişiklikleriyle birlikte çalışma kopyasında. Bu düzeltme için ayrı commit oluşturulmadı.
+- Son kontroller: cargo fmt --all -- --check, git diff --check, cargo clippy --offline --locked --workspace --all-targets -- -D warnings ve cargo build --offline --locked -p game_app geçti. cargo test --offline --locked -j1 --workspace sonucunda 271 test geçti, bir mevcut tanılama testi atlandı.
+
+### Ashbrook dialogue, actors and room scale revision
+
+Changed crates/game_bevy/src/ashbrook.rs, crates/game_bevy/src/ashbrook/dialogue.rs,
+crates/game_bevy/src/lib.rs, assets/environment/ashbrook/{*-actor.png,*-talk.png,*-room.png}
+and assets/ASSET_PROVENANCE.md. Right NPC speech times Unicode characters at
+0.08 s each, then dims while the left Prince panel accepts questions. Six
+villagers use new actor and portrait atlases. Gareth and Rowan have separate
+four-pose walking cycles, all six use idle and speaking frames. The four
+full-view room backgrounds share the collision floor. Inn wake-up reconstructs a
+grounded player at the bed inside the collision boundaries.
+
+Verified cargo fmt --all -- --check, cargo clippy --offline --workspace
+--all-targets -- -D warnings, cargo test --offline --workspace (273 passed,
+one ignored), git diff --check. Built the normal game_app after removing the
+temporary screenshot input driver. Captured the house, inn and two simultaneous
+dialogue panels in-engine. The regression test advances 120 frames after waking.
+Forge and cabin were checked as source art, not captured in-game in this pass.
+No commit SHA. The runtime edits depend on the preceding uncommitted Ashbrook
+integration, and staging that integration was previously declined. Integration
+step: review and commit the linked Ashbrook worktree changes together.
+
+NPC motion follow-up: revised six actor atlases and six talk medallions in
+assets/environment/ashbrook. Idle frames use local cloth shading and speech
+uses local mouth pixels. Compared alpha bounds across the edited frames and
+verified identical lower-body pixels throughout all six speech cycles. Static
+prince/Rowan comparison and Rowan animated proof exported to /tmp. No engine
+change, in-game playback check or commit in this pass. Review style direction
+before replacing playable character art.
+
+### Art direction comparison, isolated reference stage
+
+Added assets/prototypes/art_direction/{README.md,viewer,captures}. The viewer
+uses Bevy 0.20.1 in its own workspace and reads production art without changing
+it. Keys 1–4 select complete sets, Tab changes the framing and F12 captures it.
+The current-art reference stage has three actors under the comparison camera.
+Ran the normal game executable with an isolated screenshot request. Separate
+viewer cargo build, fmt and clippy checks passed. Captures are under the
+prototype directory. PixelLab capability and balance checks succeeded before
+the MCP was removed from the session. Plugin discovery returned no matching
+PixelLab plugin. No generation job was submitted. A/B/C art, comparative
+renders and visual assessments await restoration of that MCP. No style selected.

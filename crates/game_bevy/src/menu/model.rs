@@ -22,10 +22,10 @@ pub fn slot_lines(index: usize, state: &SlotState, now: u64) -> (String, String)
         SlotState::Used(d) => {
             let base = format!(
                 "{} · {}",
-                chapter_label(d.chapter),
+                chapter_label(d.resume_chapter()),
                 relative_age(now, d.saved_at)
             );
-            if d.completed >= 1 {
+            if d.completed >= d.resume_chapter() {
                 format!("Tamamlandı · {base}")
             } else {
                 base
@@ -516,10 +516,7 @@ mod tests {
             slot_lines(1, &used(0), now).1,
             "Chapter I · Windwood Forest · 2 saat önce"
         );
-        assert_eq!(
-            slot_lines(1, &used(1), now).1,
-            "Tamamlandı · Chapter I · Windwood Forest · 2 saat önce"
-        );
+        assert_eq!(slot_lines(1, &used(1), now).1, "Bölüm II · 2 saat önce");
         assert_eq!(
             slot_lines(2, &SlotState::Corrupt, now),
             (

@@ -162,7 +162,7 @@ mod tests {
         let SlotState::Used(first) = store.load(2) else {
             panic!("slot 2 not saved")
         };
-        assert_eq!((first.chapter, first.completed), (1, 1));
+        assert_eq!((first.chapter, first.completed), (2, 1));
         assert!(first.saved_at > 1);
         assert_eq!(
             app.world().resource::<SaveNotice>().text,
@@ -183,7 +183,7 @@ mod tests {
                 saved_at: 5
             })
         );
-        // R replay, finish again: saved again.
+        // A subsequent completion: saved again.
         set_phase(&mut app, gc::Phase::Playing);
         set_phase(&mut app, gc::Phase::Completed);
         let SlotState::Used(again) = store.load(2) else {

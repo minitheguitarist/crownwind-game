@@ -55,7 +55,11 @@ fn panel_box() -> Node {
     }
 }
 
-pub fn spawn_hud(mut commands: Commands, mut images: ResMut<Assets<Image>>) {
+pub fn spawn_hud(
+    mut commands: Commands,
+    mut images: ResMut<Assets<Image>>,
+    active: Res<crate::saves::ActiveSlot>,
+) {
     commands.insert_resource(crate::world::ExitWalk::default());
     commands.insert_resource(Toast::default());
     commands.insert_resource(ScreenFlash::default());
@@ -90,6 +94,22 @@ pub fn spawn_hud(mut commands: Commands, mut images: ResMut<Assets<Image>>) {
             p.spawn((ToastText, label("", 20.0, GOOD)));
         });
 
+    if active.chapter == 2 {
+        let bmp = SERIF.render("Bölüm II · Külpınar");
+        commands.spawn((
+            DespawnOnExit(crate::AppState::InGame),
+            ChapterHeading(3.0),
+            ImageNode::new(images.add(bitmap_image(&bmp))),
+            Node {
+                position_type: PositionType::Absolute,
+                left: Val::Px(20.),
+                top: Val::Px(18.),
+                width: Val::Px(bmp.width as f32 * 2.),
+                height: Val::Px(bmp.height as f32 * 2.),
+                ..default()
+            },
+        ));
+    }
     // Victory panel.
     commands
         .spawn((
@@ -105,7 +125,12 @@ pub fn spawn_hud(mut commands: Commands, mut images: ResMut<Assets<Image>>) {
                     for (font, words, scale, tint) in [
                         (&SANS_SMALL, "WINDWOOD", 1.2, ACCENT),
                         (&SERIF, "Bölüm I tamamlandı", 2.0, Color::WHITE),
-                        (&SANS_SMALL, "R   Yeniden oyna      Esc   Menü", 1.0, DIM),
+                        (
+                            &SANS_SMALL,
+                            "Bölüm II başlıyor     Esc   Ana menü",
+                            1.0,
+                            DIM,
+                        ),
                     ] {
                         let bmp = font.render(words);
                         b.spawn((
@@ -120,6 +145,25 @@ pub fn spawn_hud(mut commands: Commands, mut images: ResMut<Assets<Image>>) {
                             },
                         ));
                     }
+                    b.spawn((
+                        Node {
+                            width: Val::Px(200.),
+                            height: Val::Px(3.),
+                            ..default()
+                        },
+                        BackgroundColor(DIM.with_alpha(0.25)),
+                    ))
+                    .with_children(|track| {
+                        track.spawn((
+                            ChapterLine(0.),
+                            Node {
+                                width: Val::Percent(0.),
+                                height: Val::Percent(100.),
+                                ..default()
+                            },
+                            BackgroundColor(ACCENT),
+                        ));
+                    });
                 });
         });
 
@@ -192,5 +236,103 @@ pub fn update_hud(
     if let Ok(mut bg) = overlay.single_mut() {
         let a = 0.45 * (flash.remaining / FLASH_DURATION).clamp(0.0, 1.0);
         bg.0 = Color::srgba(0.60, 0.16, 0.24, a);
+    }
+}
+
+#[derive(Component)]
+pub struct ChapterLine(f32);
+#[derive(Component)]
+pub struct ChapterHeading(f32);
+
+#[allow(clippy::too_many_arguments)]
+pub fn advance_chapter(
+    time: Res<Time<Real>>,
+    keys: Res<ButtonInput<KeyCode>>,
+    exit: Res<crate::world::ExitWalk>,
+    sim: Res<GameSim>,
+    scene: Res<SceneReady>,
+    mut active: ResMut<crate::saves::ActiveSlot>,
+    mut next: ResMut<NextState<crate::AppState>>,
+    mut lines: Query<(&mut ChapterLine, &mut Node)>,
+    mut headings: Query<(&mut ChapterHeading, &mut ImageNode)>,
+) {
+    if !scene.is_ready() || sim.0.is_paused() {
+        return;
+    }
+    for (mut timer, mut img) in &mut headings {
+        timer.0 = (timer.0 - time.delta_secs()).max(0.);
+        img.color.set_alpha(timer.0.min(1.));
+    }
+    if !exit.finished || active.chapter != 1 {
+        return;
+    }
+    if keys.just_pressed(KeyCode::Escape) {
+        next.set(crate::AppState::MainMenu);
+        return;
+    }
+    if let Ok((mut line, mut node)) = lines.single_mut() {
+        line.0 = (line.0 + time.delta_secs()).min(3.);
+        node.width = Val::Percent(line.0 / 3. * 100.);
+        if line.0 >= 3. {
+            active.chapter = 2;
+            active.new_game = false;
+            next.set(crate::AppState::ChapterChange);
+        }
+    }
+}
+
+#[cfg(test)]
+mod transition_tests {
+    use super::*;
+    use crate::{AppState, saves::ActiveSlot, world::ExitWalk};
+    use std::time::Duration;
+
+    fn countdown() -> App {
+        let mut app = App::new();
+        let mut time = Time::<Real>::default();
+        time.advance_by(Duration::from_secs(1));
+        app.insert_resource(time)
+            .init_resource::<ButtonInput<KeyCode>>()
+            .init_resource::<ActiveSlot>()
+            .init_resource::<NextState<AppState>>()
+            .init_resource::<SceneReady>()
+            .insert_resource(ExitWalk { finished: false })
+            .insert_resource(GameSim(game_core::Simulation::new(
+                game_core::tutorial_level(),
+                Default::default(),
+            )))
+            .add_systems(Update, advance_chapter);
+        app.world_mut().resource_mut::<SceneReady>().ready = true;
+        app.world_mut().spawn((ChapterLine(0.), Node::default()));
+        app.update();
+        app.world_mut().resource_mut::<ExitWalk>().finished = true;
+        app
+    }
+    #[test]
+    fn countdown_begins_after_exit_and_advances_at_three_seconds() {
+        let mut app = countdown();
+        app.update();
+        app.update();
+        assert_eq!(app.world().resource::<ActiveSlot>().chapter, 1);
+        app.update();
+        assert_eq!(app.world().resource::<ActiveSlot>().chapter, 2);
+        assert!(matches!(
+            app.world().resource::<NextState<AppState>>(),
+            NextState::Pending(AppState::ChapterChange)
+        ));
+    }
+    #[test]
+    fn escape_wins_on_the_last_countdown_frame() {
+        let mut app = countdown();
+        app.update();
+        app.update();
+        app.world_mut()
+            .resource_mut::<ButtonInput<KeyCode>>()
+            .press(KeyCode::Escape);
+        app.update();
+        assert!(matches!(
+            app.world().resource::<NextState<AppState>>(),
+            NextState::Pending(AppState::MainMenu)
+        ));
     }
 }

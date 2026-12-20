@@ -1,0 +1,13 @@
+id	ad	meslek	karakter	karşılama	soru	yanıt	bilgi_türü
+gareth	Gareth	Muhafız	Disiplinli	Dur, yolcu. Külpınar'a bu saatte pek gelen olmaz.	Buralardan bir ordu geçti mi?	Askerlerin toplandığını duydum. Nereye gittiklerini bize söylemezler.	söylenti
+gareth	Gareth	Muhafız	Disiplinli	Dur, yolcu. Külpınar'a bu saatte pek gelen olmaz.	Burası neresi?	Burası Külpınar. Yolun sonunda hanı bulursun.	gözlem
+martha	Martha	Köylü	Konuşkan	Bu işlemeyi bizim pazarda bulamazsın, yabancı.	Kaçırılmış bir kadın gördün mü?	Bir prensesin kendi isteğiyle gittiğini anlatıyorlar. Ben görmedim, bana da bir yolcu söyledi.	söylenti
+martha	Martha	Köylü	Konuşkan	Bu işlemeyi bizim pazarda bulamazsın, yabancı.	Buralara sık sık yabancılar gelir mi?	Pazar günleri arada bir katırcı gelir. Bu aralar onu da göremez olduk.	gözlem
+borin	Borin	Demirci	Dürüst	Yolcu, ocağa yaklaşma. Dökülen kıvılcım kumaşı ayırt etmez.	Köy neden bu kadar bakımsız?	Bir gece epey şey kaybettik. Şu çatıya iki ayrı evden tahta topladım.	gözlem
+borin	Borin	Demirci	Dürüst	Yolcu, ocağa yaklaşma. Dökülen kıvılcım kumaşı ayırt etmez.	Ormanda tehlike var mı?	Hava kararınca dere taşlarını seçemezsin. Başka yolun varsa onu tut.	gözlem
+rowan	Rowan	Oduncu	Temkinli	Konuşacaksan kısa kes. Karanlığa odun yetiştireceğim.	Burada hayat nasıl?	Geçen kış üç ev boş kaldı. Hâlâ duman çıkan bacalara odun yetiştiriyoruz.	gözlem
+rowan	Rowan	Oduncu	Temkinli	Konuşacaksan kısa kes. Karanlığa odun yetiştireceğim.	Krallık köye yardım etmiyor mu?	Vergi arabası doğru yolu buluyor. Yardım arabası herhalde yolunu şaşırıyor.	yorum
+alden	Alden	Gezgin	Gizemli	Üstündeki kumaş uzun bir yol görmüş, yolcu.	Son zamanlarda tuhaf olaylar oldu mu?	Yolda üniformalı adamlara rastladım. Ama üniforma kimin için çalıştığını söylemez.	eksik bilgi
+alden	Alden	Gezgin	Gizemli	Üstündeki kumaş uzun bir yol görmüş, yolcu.	Buralardan bir ordu geçti mi?	Yirmi at bile o dar yolda bir ordu gibi duyulur. Ben saymadım.	yorum
+edric	Edric	Hancı	Misafirperver	Hoş geldin yolcu. Şöminenin yanında sana yer var.	En yakın şehir ne kadar uzakta?	Yürüyerek iki gün. Yağmur başlarsa yokuşta üçüncü geceyi de geçirirsin.	tahmin
+edric	Edric	Hancı	Misafirperver	Hoş geldin yolcu. Şöminenin yanında sana yer var.	Burada hayat nasıl?	Ağır geçiyor ama sofrada bir tabak daha çıkar. Bu gece kalmak istersen yatağı hazırlayayım.	yorum

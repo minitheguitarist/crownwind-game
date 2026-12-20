@@ -95,17 +95,32 @@ pub fn spawn_backdrop(
     let forest: Handle<Image> = assets.load(FOREST_PATH);
     art.0.push(sky.clone().untyped());
     art.0.push(forest.clone().untyped());
+    let village = sim.0.level.name == "chapter_ii";
     commands.spawn((
         DespawnOnExit(crate::AppState::InGame),
         SkyPlate,
-        Sprite::from_image(sky),
+        Sprite {
+            color: if village {
+                Color::srgb(0.48, 0.56, 0.74)
+            } else {
+                Color::WHITE
+            },
+            ..Sprite::from_image(sky)
+        },
         Transform::from_xyz(0.0, 0.0, Z_SKY),
     ));
     for k in 0..=2 {
         commands.spawn((
             DespawnOnExit(crate::AppState::InGame),
             ForestPlate(k),
-            Sprite::from_image(forest.clone()),
+            Sprite {
+                color: if village {
+                    Color::srgb(0.62, 0.71, 0.84)
+                } else {
+                    Color::WHITE
+                },
+                ..Sprite::from_image(forest.clone())
+            },
             Transform::from_xyz(0.0, 0.0, Z_FOREST),
         ));
     }

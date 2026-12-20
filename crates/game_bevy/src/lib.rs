@@ -11,8 +11,10 @@
 //!   entering `AppState::InGame`.
 
 pub mod animation;
+mod ashbrook;
 mod background;
 mod debug;
+mod dialogue_style;
 mod effects;
 mod fps;
 mod hud;
@@ -99,6 +101,16 @@ impl Plugin for GamePlugin {
             // Startup systems in runs that open on the menu.
             ;
         lifecycle::register(app);
+        app.add_systems(
+            OnEnter(AppState::ChapterChange),
+            |mut next: ResMut<NextState<AppState>>| next.set(AppState::InGame),
+        );
+        app.add_systems(
+            Update,
+            hud::advance_chapter
+                .after(hud::update_hud)
+                .run_if(in_state(AppState::InGame)),
+        );
         app.add_systems(Startup, fps::spawn)
             .add_systems(Update, fps::update);
         app.add_systems(
@@ -106,11 +118,22 @@ impl Plugin for GamePlugin {
             (
                 check_art_ready,
                 pause::sync_open_with_sim,
-                pause::pause_input,
-                control_keys.run_if(tutorial::allows_play),
+                pause::pause_input.run_if(ashbrook::dialogue::controls_available),
                 pause_on_focus_loss,
-                tutorial::update,
-                simulate.run_if(tutorial::allows_play),
+                (tutorial::opening::update, tutorial::update).chain(),
+                (
+                    ashbrook::use_doors
+                        .run_if(any_with_component::<ashbrook::Doors>)
+                        .run_if(ashbrook::dialogue::controls_available),
+                    (ashbrook::dialogue::update, ashbrook::dialogue::guest_card)
+                        .chain()
+                        .run_if(any_with_component::<ashbrook::dialogue::Conversation>),
+                    simulate
+                        .run_if(tutorial::allows_play)
+                        .run_if(ashbrook::controls_available)
+                        .run_if(ashbrook::dialogue::controls_available),
+                )
+                    .chain(),
                 progress::save_on_chapter_end,
                 progress::show_save_notice,
                 effects::process_events,
@@ -179,14 +202,6 @@ fn read_input(keys: &ButtonInput<KeyCode>) -> gc::PlayerInput {
     }
 }
 
-/// R restarts the level (Esc belongs to the pause menu; R is ignored while
-/// the game is paused).
-pub(crate) fn control_keys(keys: Res<ButtonInput<KeyCode>>, mut sim: ResMut<GameSim>) {
-    if keys.just_pressed(KeyCode::KeyR) && !sim.0.is_paused() {
-        sim.0.restart_level();
-    }
-}
-
 /// Whether losing window focus pauses the game (off in automated runs).
 #[derive(Resource)]
 pub struct AutoPause(pub bool);
@@ -225,6 +240,11 @@ fn simulate(
         debug::run_autoplay(&time, &mut auto, &mut sim.0);
         return;
     }
-    let input = read_input(&keys);
+    let mut input = read_input(&keys);
+    if sim.0.level.name == ashbrook::ROOM_LEVEL {
+        input.move_x *= 0.6;
+        input.jump_pressed = false;
+        input.jump_held = false;
+    }
     sim.0.advance(time.delta_secs(), input);
 }

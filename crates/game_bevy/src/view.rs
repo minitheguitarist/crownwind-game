@@ -64,6 +64,9 @@ pub fn ui_scale_for(physical: UVec2, scale_factor: f32) -> f32 {
 
 pub fn camera_bounds(level: &gc::Level) -> gc::Rect {
     let b = level.bounds();
+    if level.name == crate::ashbrook::ROOM_LEVEL {
+        return gc::Rect::new(crate::ashbrook::ROOM_X, 0., VIEW_WIDTH, VIEW_HEIGHT);
+    }
     // Never look below the bottom of the terrain columns (the backdrop would
     // show under the ground); allow some sky above the tallest walls.
     gc::Rect::new(b.x, b.y, b.w, b.h + 64.0)
