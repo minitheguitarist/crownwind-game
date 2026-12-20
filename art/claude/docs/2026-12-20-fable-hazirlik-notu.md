@@ -2,6 +2,9 @@
 
 Tarih: 2026-12-20. Bu notu Opus hazırladı; amaç, Fable'ın projenin içinden geçip görsel birliği değerlendirmesi.
 
+## GÜNCEL: proje tek klasörde (2026-12-20)
+Her şey `~/Projects/crownwind-game` içinde, `main` dalında birleştirildi ve GitHub'a (`minitheguitarist/crownwind-game`, public) gönderildi: Codex'in tutorial/Ashbrook işi (Claude sinematik dalını içeriyor), Codex karakter çalışmaları + ses laboratuvarı, prens konsept referansları ve eski `crownwind-art-review` klasörü artık `art/` altında. Derleme + 274 test geçti. Aşağıdaki dal tablosu tarihsel bilgidir; çalışma için `crownwind-game` / `main` kullan. Push için `git push --ipv4` gerekebilir (IPv6 yolu bozuk).
+
 ## Kullanıcının isteği (özet)
 - Eski görseller (özellikle prens) ile yeni üretilenler (Ashbrook NPC'leri) arasında stil farkı çok büyük; **tek bir tipe** indirilmeli.
 - Kullanıcıya göre yeni üretilenler daha güzel, **ama prensin onaylı tasarımı (fotoğraflardaki/menüdeki hali) kaybolmamalı**.
