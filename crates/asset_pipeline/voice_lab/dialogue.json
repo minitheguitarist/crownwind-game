@@ -1,0 +1,38 @@
+{
+  "voices": {
+    "kael": {"seslen": ["ege"], "pocket": ["male_2", "male_3"]},
+    "elara": {"seslen": ["selin", "nehir"], "pocket": ["female_2", "female_3"]},
+    "anlatici": {"seslen": ["hasan"], "pocket": ["male_1"]},
+    "komutan": {"seslen": ["serdar"], "pocket": []}
+  },
+  "dialogue": {
+    "kael": [
+      ["Bu bir yemek hazırlığı mı, yoksa yetenek sınavı mı?", "Şakacı merak", ["merak", 0.75], "mutlu"],
+      ["Merak etme. Hava kararmadan yanında olurum.", "Sıcak, güven veren", ["notr", 1.0], "sakin"],
+      ["Elara? Döndüm! Elara, neredesin?", "Şaşkınlık ve endişe", ["heyecan", 0.8], "şaşkın"],
+      ["Bu kez seni kaybetmeyeceğim.", "Kararlılık ve kaybetme korkusu", ["uzgun", 0.45], "üzgün"],
+      ["Dayan Elara. Geliyorum.", "Acele ve kararlılık", ["uyari", 0.75], null]
+    ],
+    "elara": [
+      ["Kael, elmaları biraz daha küçük doğraman gerekiyor.", "Sıcak, şakacı yönlendirme", ["neseli", 0.55], "mutlu"],
+      ["Belki... Yeterince hızlı dönersen.", "Oyuncu ve neşeli", ["neseli", 0.7], "mutlu"],
+      ["Çok uzaklaşma, olur mu?", "Şefkatli endişe", ["merak", 0.45], "sakin"],
+      ["Hayır! Bırakın beni! Ben hiçbir yere gitmiyorum!", "Korku ve direnç", ["kizgin", 0.95], "kızgın"],
+      ["Kael!", "Panikle sesleniş", ["heyecan", 0.95], "şaşkın"]
+    ],
+    "anlatici": [
+      ["Dünyanın unuttuğu bir ormanda, iki insan kendilerine küçük bir dünya kurmuştu.", "Sakin, sıcak anlatım", ["notr", 1.0], "sakin"],
+      ["O gün Kael, ardında yalnızca bir ev bırakmadı.", "Hüzünlü anlatım", ["uzgun", 0.55], "üzgün"]
+    ],
+    "komutan": [
+      ["Adam uzaklaşana kadar bekleyin. Kralın emrini unutmayın.", "Kontrollü otorite", ["uyari", 0.6], null],
+      ["Bizimle geliyorsunuz. Kralın kesin emri.", "Sert emir", ["uyari", 0.9], null]
+    ]
+  },
+  "pronunciation": {
+    "ad-kael-ozgun": "Kael, beni duyuyor musun?",
+    "ad-kael-heceli": "Ka-el, beni duyuyor musun?",
+    "ad-elara-ozgun": "Elara, beni duyuyor musun?",
+    "ad-elara-heceli": "E-la-ra, beni duyuyor musun?"
+  }
+}
