@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "character_id": "prince_v3",
+  "frame_width": 64,
+  "frame_height": 96,
+  "pivot": {
+    "x": 32,
+    "y": 88
+  },
+  "animations": {
+    "idle": {
+      "frames": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "fps": 5,
+      "loop": true
+    },
+    "run": {
+      "frames": [
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11
+      ],
+      "fps": 12,
+      "loop": true
+    },
+    "jump": {
+      "frames": [
+        12,
+        13,
+        14,
+        15
+      ],
+      "fps": 10,
+      "loop": false
+    },
+    "fall": {
+      "frames": [
+        16,
+        17,
+        18,
+        19
+      ],
+      "fps": 8,
+      "loop": true
+    }
+  }
+}

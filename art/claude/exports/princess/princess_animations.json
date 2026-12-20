@@ -1,0 +1,201 @@
+{
+  "schema_version": 1,
+  "character_id": "princess_pixellab_v1",
+  "anchor": "exports/princess/CROWN_PRINCESS_ANCHOR_V1.png",
+  "frame_width": 96,
+  "frame_height": 96,
+  "pivot": {
+    "x": 48,
+    "y": 88
+  },
+  "facing": "right",
+  "animations": {
+    "idle": {
+      "sheet": "exports/princess/princess_idle.png",
+      "frame_count": 4,
+      "fps": 6,
+      "frame_duration_ms": 167,
+      "loop": true,
+      "foot_bottom_y": [
+        87,
+        87,
+        87,
+        87
+      ],
+      "source": {
+        "tool": "animate_image_pixminimax",
+        "pixellab_job_id": "66827fb0-c599-4081-8e80-c728594f626c",
+        "raw_frames": [
+          "princess_idle_v1_pmm/f00",
+          "princess_idle_v1_pmm/f01",
+          "princess_idle_v1_pmm/f02",
+          "princess_idle_v1_pmm/f03"
+        ],
+        "y_offsets": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "aseprite": "work/aseprite/princess_idle.aseprite"
+    },
+    "run": {
+      "sheet": "exports/princess/princess_run.png",
+      "frame_count": 8,
+      "fps": 12,
+      "frame_duration_ms": 83,
+      "loop": true,
+      "foot_bottom_y": [
+        83,
+        87,
+        87,
+        84,
+        83,
+        87,
+        87,
+        87
+      ],
+      "source": {
+        "tool": "animate_image_pixminimax",
+        "pixellab_job_id": "8a294bec-6d61-4ad4-9b8c-4b12448747cd",
+        "raw_frames": [
+          "princess_run_v2_loop/f00",
+          "princess_run_v2_loop/f01",
+          "princess_run_v2_loop/f02",
+          "princess_run_v2_loop/f03",
+          "princess_run_v2_loop/f04",
+          "princess_run_v2_loop/f05",
+          "princess_run_v2_loop/f06",
+          "princess_run_v2_loop/f07"
+        ],
+        "y_offsets": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          -2,
+          -2,
+          0
+        ]
+      },
+      "aseprite": "work/aseprite/princess_run.aseprite"
+    },
+    "jump": {
+      "sheet": "exports/princess/princess_jump.png",
+      "frame_count": 5,
+      "fps": 12,
+      "frame_duration_ms": 83,
+      "loop": false,
+      "foot_bottom_y": [
+        87,
+        87,
+        87,
+        85,
+        82
+      ],
+      "source": {
+        "tool": "animate_image_pixminimax",
+        "pixellab_job_id": "15ecfb74-d3fa-44fc-9454-1567db2b2407",
+        "raw_frames": [
+          "princess_jump_v1/f01",
+          "princess_jump_v1/f02",
+          "princess_jump_v1/f03",
+          "princess_jump_v1/f04",
+          "princess_jump_v1/f05"
+        ],
+        "y_offsets": [
+          0,
+          0,
+          -3,
+          -3,
+          -3
+        ]
+      },
+      "aseprite": "work/aseprite/princess_jump.aseprite"
+    },
+    "air": {
+      "sheet": "exports/princess/princess_air.png",
+      "frame_count": 2,
+      "fps": 6,
+      "frame_duration_ms": 167,
+      "loop": true,
+      "foot_bottom_y": [
+        80,
+        80
+      ],
+      "source": {
+        "tool": "animate_image_pixminimax",
+        "pixellab_job_id": "15ecfb74-d3fa-44fc-9454-1567db2b2407",
+        "raw_frames": [
+          "princess_jump_v1/f06",
+          "princess_jump_v1/f07"
+        ],
+        "y_offsets": [
+          -3,
+          -3
+        ]
+      },
+      "aseprite": "work/aseprite/princess_air.aseprite"
+    },
+    "fall": {
+      "sheet": "exports/princess/princess_fall.png",
+      "frame_count": 3,
+      "fps": 8,
+      "frame_duration_ms": 125,
+      "loop": true,
+      "foot_bottom_y": [
+        86,
+        87,
+        87
+      ],
+      "source": {
+        "tool": "animate_image_pixminimax",
+        "pixellab_job_id": "188d33f4-a8c2-45c5-95dc-ac718a5a5c28",
+        "raw_frames": [
+          "princess_fall_v1/f02",
+          "princess_fall_v1/f03",
+          "princess_fall_v1/f04"
+        ],
+        "y_offsets": [
+          -5,
+          -5,
+          -5
+        ]
+      },
+      "aseprite": "work/aseprite/princess_fall.aseprite",
+      "note": "Havada dongu. Ayak tabani kesilmeyi onlemek icin pivotun 0-3 px altinda olabilir; motor havadaki karede pivotu fizik konumuna baglar."
+    },
+    "landing": {
+      "sheet": "exports/princess/princess_landing.png",
+      "frame_count": 4,
+      "fps": 12,
+      "frame_duration_ms": 83,
+      "loop": false,
+      "foot_bottom_y": [
+        87,
+        87,
+        87,
+        87
+      ],
+      "source": {
+        "tool": "animate_image_pixminimax",
+        "pixellab_job_id": "43084762-ccc1-4d32-82b2-82fd93cdf241",
+        "raw_frames": [
+          "princess_land_v1/f01",
+          "princess_land_v1/f02",
+          "princess_land_v1/f03",
+          "princess_land_v1/f04"
+        ],
+        "y_offsets": [
+          -5,
+          -5,
+          -4,
+          0
+        ]
+      },
+      "aseprite": "work/aseprite/princess_landing.aseprite"
+    }
+  }
+}
